@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:pages": "VITE_DEMO=1 vite build --outDir ../../docs --emptyOutDir"
   },
   "dependencies": {
     "react": "^18.3.1",

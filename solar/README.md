@@ -81,10 +81,16 @@ docker compose exec db psql -U solar -d solar -c "DELETE FROM reading WHERE devi
 
 ### Demonstração no GitHub Pages
 
-O workflow `.github/workflows/solar-pages.yml` publica o dashboard como página
-estática a cada push na `main`. Pages não roda API nem banco, então essa versão
-usa dados fictícios gerados no navegador (`VITE_DEMO=1`) e mostra um aviso.
-Requer, uma vez: Settings > Pages > Source: **GitHub Actions**.
+Pages não roda API nem banco, então a versão publicada usa dados fictícios
+gerados no navegador (`VITE_DEMO=1`) e mostra um aviso. Ela fica compilada em
+`docs/` na raiz do repositório; o `index.html` da raiz redireciona para lá.
+Para atualizar depois de mexer no dashboard:
+
+```bash
+cd solar/dashboard && npm run build:pages   # regrava ../../docs; commitar o resultado
+```
+
+Configuração: Settings > Pages > Source: **Deploy from a branch** (raiz ou `/docs`).
 
 Desenvolvimento sem Docker: `uvicorn solar_api.app:app` (porta 8000) em `api/` e `npm run dev` em `dashboard/`.
 
