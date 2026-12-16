@@ -19,7 +19,8 @@ solar/
 │   │   ├── normalize.py      resposta crua -> colunas da tabela reading
 │   │   ├── db.py             gravação em Postgres
 │   │   ├── schema.sql        tabelas e views (aplicado na inicialização)
-│   │   └── __main__.py       CLI: discover | once | run
+│   │   ├── jsonstore.py      gravação em JSON, sem banco (GitHub Actions)
+│   │   └── __main__.py       CLI: discover | once | run | snapshot
 │   └── tests/
 ├── api/                      Fase 2 — API de leitura (FastAPI): /api/overview, /day, /daily, /monthly
 ├── dashboard/                Fase 2 — dashboard (React + Vite + Recharts), servido por nginx
@@ -79,18 +80,37 @@ docker compose exec db psql -U solar -d solar -c "DELETE FROM reading WHERE devi
 - Geração por dia (7/30/90 dias) e por mês (12 meses).
 - Atualiza sozinho a cada minuto; tema claro/escuro segue o sistema; cada gráfico tem "Ver tabela".
 
-### Demonstração no GitHub Pages
+### Dados reais no GitHub Pages, sem servidor
 
-Pages não roda API nem banco, então a versão publicada usa dados fictícios
-gerados no navegador (`VITE_DEMO=1`) e mostra um aviso. Ela fica compilada em
-`docs/` na raiz do repositório; o `index.html` da raiz redireciona para lá.
-Para atualizar depois de mexer no dashboard:
+Para quem não tem uma máquina ligada o tempo todo:
+
+```
+GitHub Actions (a cada ~10 min)          branch solar-data            GitHub Pages
+solar-collector snapshot --dir data  ->  latest.json, daily.json,  -> docs/ (dashboard estático)
+                                         days/AAAA-MM-DD.json         lê os JSON pelo navegador
+```
+
+1. Credenciais em Settings > Secrets and variables > Actions:
+   - Secret `GROWATT_TOKEN` (API oficial), **ou** secrets `GROWATT_USERNAME` e
+     `GROWATT_PASSWORD` mais a variable `GROWATT_AUTH` = `password`.
+   - Opcional, variables: `PLANT_TZ`, `GROWATT_DEVICE_SN`.
+2. O workflow `.github/workflows/solar-collect.yml` precisa estar na branch
+   padrão (`main`): agendamentos só rodam a partir dela.
+3. Rodar uma vez à mão (Actions > Solar collect > Run workflow) e conferir.
+
+Enquanto a branch `solar-data` não existir, a página mostra a demonstração
+com aviso; quando a primeira coleta chegar, passa a mostrar os dados reais.
+
+Limites: o agendamento do Actions atrasa (10 a 30 min é comum), o histórico
+começa na primeira coleta, e **os dados ficam públicos** (repositório
+público). A branch de dados é reescrita em um único commit a cada coleta.
+
+A página fica compilada em `docs/`; o `index.html` da raiz redireciona para lá
+(Settings > Pages > Deploy from a branch). Depois de mexer no dashboard:
 
 ```bash
 cd solar/dashboard && npm run build:pages   # regrava ../../docs; commitar o resultado
 ```
-
-Configuração: Settings > Pages > Source: **Deploy from a branch** (raiz ou `/docs`).
 
 Desenvolvimento sem Docker: `uvicorn solar_api.app:app` (porta 8000) em `api/` e `npm run dev` em `dashboard/`.
 

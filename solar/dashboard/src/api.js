@@ -1,12 +1,26 @@
 import { useEffect, useState } from "react";
 import { demoGet } from "./demo.js";
+import { NoDataYet, staticGet } from "./static.js";
 
 const REFRESH_MS = 60_000;
 
-/** Página estática de demonstração: sem API, dados fictícios gerados no navegador. */
-export const DEMO = Boolean(import.meta.env.VITE_DEMO);
+// Três fontes, escolhidas no build:
+//   VITE_DATA_URL  arquivos JSON de `solar-collector snapshot` (página estática com dados reais);
+//                  enquanto não houver nenhuma coleta, mostra a demonstração
+//   VITE_DEMO      só dados fictícios gerados no navegador
+//   (nenhuma)      API em /api
+const STATIC = Boolean(import.meta.env.VITE_DATA_URL);
+const DEMO = Boolean(import.meta.env.VITE_DEMO);
 
 async function get(path, params) {
+  if (STATIC) {
+    try {
+      return await staticGet(path, params);
+    } catch (error) {
+      if (!(error instanceof NoDataYet)) throw error;
+      return demoGet(path, params);
+    }
+  }
   if (DEMO) return demoGet(path, params);
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {

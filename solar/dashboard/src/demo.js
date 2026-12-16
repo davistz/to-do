@@ -113,6 +113,7 @@ function overview() {
   const latestDate = points.length ? today : addDays(today, -1);
   const months = monthly(12);
   return {
+    demo: true,
     device: DEVICE,
     state: points.length && minute - latest.minute <= 15 && latest.pac_w > 0 ? "generating" : "idle",
     today,

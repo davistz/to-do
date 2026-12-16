@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DEMO, useApi } from "./api.js";
+import { useApi } from "./api.js";
 import { DayChart, EnergyBars } from "./Charts.jsx";
 import { addDays, fmt, longDate, power, shortDate, shortMonth } from "./format.js";
 
@@ -84,7 +84,7 @@ export default function App() {
         </div>
       </header>
 
-      {DEMO && (
+      {overview.data.demo && (
         <p className="notice notice-info">
           Demonstração com dados fictícios. Os números não vêm de um inversor real.
         </p>

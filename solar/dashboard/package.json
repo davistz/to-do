@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "build:pages": "VITE_DEMO=1 vite build --outDir ../../docs --emptyOutDir"
+    "build:pages": "VITE_DATA_URL=https://raw.githubusercontent.com/davistz/to-do/solar-data/ vite build --outDir ../../docs --emptyOutDir"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -3,6 +3,9 @@
     solar-collector discover   lista os inversores da conta e mostra uma amostra crua
     solar-collector once       faz uma coleta e sai (para cron)
     solar-collector run        coleta em laço, a cada COLLECT_INTERVAL_SECONDS
+    solar-collector snapshot --dir DIR
+                               faz uma coleta e grava em arquivos JSON, sem banco
+                               (para rodar agendado no GitHub Actions)
 """
 
 from __future__ import annotations
@@ -13,11 +16,12 @@ import logging
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import psycopg
 import requests
 
-from . import db
+from . import db, jsonstore
 from .config import Config, ConfigError
 from .growatt import Device, GrowattAuthError, RateLimited, Source, build_source
 from .normalize import normalize
@@ -121,9 +125,37 @@ def cmd_collect(config: Config, loop: bool) -> int:
             collect(source, devices, conn, config)
 
 
+def cmd_snapshot(config: Config, directory: Path) -> int:
+    """Uma coleta gravada em JSON. Só o primeiro inversor (ou GROWATT_DEVICE_SN).
+
+    O diretório costuma ser público, então o erro gravado nele é só o tipo
+    da exceção; o detalhe fica no log.
+    """
+    try:
+        source = build_source(config)
+        devices = select_devices(source, config)
+        if not devices:
+            raise LookupError("nenhum inversor encontrado")
+        if len(devices) > 1:
+            log.warning("Vários inversores; gravando só %s", devices[0].sn)
+        device = devices[0]
+        reading = normalize(device.sn, source.latest(device), config.plant_tz)
+    except Exception as exc:
+        log.exception("Falha na coleta")
+        jsonstore.store_failure(directory, config.plant_tz, type(exc).__name__)
+        return 1
+
+    if jsonstore.store_reading(directory, device, reading, config.plant_tz):
+        log.info("%s %s pac=%s W", device.sn, reading.ts.isoformat(), reading.values["pac_w"])
+    else:
+        log.info("%s sem amostra nova (última: %s)", device.sn, reading.ts.isoformat())
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="solar-collector", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("discover", "once", "run"))
+    parser.add_argument("command", choices=("discover", "once", "run", "snapshot"))
+    parser.add_argument("--dir", type=Path, help="diretório de saída do comando snapshot")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -131,6 +163,10 @@ def main(argv: list[str] | None = None) -> int:
         config = Config.from_env()
         if args.command == "discover":
             return cmd_discover(config)
+        if args.command == "snapshot":
+            if args.dir is None:
+                raise ConfigError("snapshot requer --dir")
+            return cmd_snapshot(config, args.dir)
         return cmd_collect(config, loop=args.command == "run")
     except (ConfigError, GrowattAuthError) as exc:
         log.error("%s", exc)
