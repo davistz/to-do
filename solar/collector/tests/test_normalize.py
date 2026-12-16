@@ -66,3 +66,8 @@ def test_missing_time_uses_collection_time(caplog):
 
     assert r.ts == datetime(2026, 11, 17, 15, 35, tzinfo=timezone.utc)
     assert "sem horário de amostra" in caplog.text
+
+
+def test_rounds_float_noise_from_the_cloud():
+    r = normalize("SN1", {"time": "2026-12-16 16:07:04", "pac": 194.39999389648438}, TZ)
+    assert r.values["pac_w"] == 194.4

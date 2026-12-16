@@ -104,8 +104,10 @@ class PasswordSource:
     podem levar a Growatt a bloquear a conta.
     """
 
-    def __init__(self, username: str, password: str, server_url: str) -> None:
-        self.api = growattServer.GrowattApi(add_random_user_id=True)
+    def __init__(self, username: str, password: str, server_url: str, user_agent: str) -> None:
+        # A Growatt responde 403 ao User-Agent padrão da biblioteca, então
+        # o coletor se identifica com o seu próprio.
+        self.api = growattServer.GrowattApi(agent_identifier=user_agent)
         self.api.server_url = server_url
         self._username = username
         self._password = password
@@ -165,4 +167,4 @@ class PasswordSource:
 def build_source(config: Config) -> Source:
     if config.auth == "token":
         return TokenSource(config.token, config.server_url)
-    return PasswordSource(config.username, config.password, config.server_url)
+    return PasswordSource(config.username, config.password, config.server_url, config.user_agent)

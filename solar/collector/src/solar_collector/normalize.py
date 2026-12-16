@@ -51,7 +51,8 @@ def _to_float(value: Any) -> float | None:
     if value is None or value == "" or isinstance(value, bool):
         return None
     try:
-        return float(value)
+        # A nuvem devolve ruído de ponto flutuante (194.39999389648438).
+        return round(float(value), 3)
     except (TypeError, ValueError):
         return None
 

@@ -34,7 +34,7 @@ class FakeSource:
 
 def make_config(device_sn=None):
     return Config(
-        auth="token", token="t", username="", password="", server_url="https://x/",
+        auth="token", token="t", username="", password="", server_url="https://x/", user_agent="test",
         device_sn=device_sn, interval_seconds=300,
         plant_tz=ZoneInfo("America/Sao_Paulo"), database_url=DATABASE_URL,
     )

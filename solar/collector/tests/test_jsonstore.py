@@ -77,7 +77,7 @@ class FakeSource:
 
 
 CONFIG = Config(
-    auth="token", token="segredo", username="", password="", server_url="https://x/",
+    auth="token", token="segredo", username="", password="", server_url="https://x/", user_agent="test",
     device_sn=None, interval_seconds=300, plant_tz=TZ, database_url="",
 )
 

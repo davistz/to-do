@@ -21,6 +21,7 @@ class Config:
     username: str
     password: str
     server_url: str
+    user_agent: str
     device_sn: str | None
     interval_seconds: int
     plant_tz: ZoneInfo
@@ -66,6 +67,7 @@ class Config:
             username=get("GROWATT_USERNAME"),
             password=get("GROWATT_PASSWORD"),
             server_url=server_url,
+            user_agent=get("GROWATT_USER_AGENT", "solar-collector/0.1"),
             device_sn=get("GROWATT_DEVICE_SN") or None,
             interval_seconds=interval,
             plant_tz=plant_tz,
