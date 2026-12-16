@@ -102,8 +102,9 @@ Enquanto a branch `solar-data` não existir, a página mostra a demonstração
 com aviso; quando a primeira coleta chegar, passa a mostrar os dados reais.
 
 Limites: o agendamento do Actions atrasa (10 a 30 min é comum), o histórico
-começa na primeira coleta, e **os dados ficam públicos** (repositório
-público). A branch de dados é reescrita em um único commit a cada coleta.
+começa na primeira coleta, e **os dados de geração ficam públicos**
+(repositório público); nome da usina não é gravado e o número de série vai
+mascarado. A branch de dados é reescrita em um único commit a cada coleta.
 
 A página fica compilada em `docs/`; o `index.html` da raiz redireciona para lá
 (Settings > Pages > Deploy from a branch). Depois de mexer no dashboard:

@@ -9,7 +9,7 @@ from solar_collector.jsonstore import store_failure, store_reading
 from solar_collector.normalize import normalize
 
 TZ = ZoneInfo("America/Sao_Paulo")
-DEVICE = Device(sn="SN1", device_type="min", plant_id="42", plant_name="Casa", model="X2")
+DEVICE = Device(sn="ABC1234567", device_type="min", plant_id="42", plant_name="UFV - Fulano", model="X2")
 NOW = datetime(2026, 11, 17, 15, 6, tzinfo=timezone.utc)
 
 
@@ -42,7 +42,8 @@ def test_appends_deduplicates_and_summarises(tmp_path):
     assert latest["latest"]["ts"] == "2026-11-18T07:00:00-03:00"
     assert latest["latest"]["pac_w"] == 300.0
     assert latest["total_kwh"] == 100.4
-    assert latest["device"]["sn"] == "SN1"
+    assert latest["device"] == {"sn": "…4567", "plant_name": None, "device_type": "min", "model": "X2"}
+    assert "Fulano" not in (tmp_path / "latest.json").read_text("utf-8")
     assert latest["tz"] == "America/Sao_Paulo"
     assert latest["collector"] == {"last_run_at": "2026-11-17T12:06:00-03:00", "ok": True, "error": None}
 

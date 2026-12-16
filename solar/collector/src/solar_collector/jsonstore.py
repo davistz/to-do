@@ -82,9 +82,11 @@ def store_reading(
             "status": reading.status,
         }
         latest["total_kwh"] = reading.values["e_total_kwh"]
+    # Os arquivos costumam ser públicos: nome da usina (em geral o do dono)
+    # fica de fora e o número de série vai mascarado.
     latest["device"] = {
-        "sn": device.sn,
-        "plant_name": device.plant_name,
+        "sn": f"…{device.sn[-4:]}",
+        "plant_name": None,
         "device_type": device.device_type,
         "model": device.model,
     }
