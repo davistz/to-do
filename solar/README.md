@@ -79,6 +79,13 @@ docker compose exec db psql -U solar -d solar -c "DELETE FROM reading WHERE devi
 - Geração por dia (7/30/90 dias) e por mês (12 meses).
 - Atualiza sozinho a cada minuto; tema claro/escuro segue o sistema; cada gráfico tem "Ver tabela".
 
+### Demonstração no GitHub Pages
+
+O workflow `.github/workflows/solar-pages.yml` publica o dashboard como página
+estática a cada push na `main`. Pages não roda API nem banco, então essa versão
+usa dados fictícios gerados no navegador (`VITE_DEMO=1`) e mostra um aviso.
+Requer, uma vez: Settings > Pages > Source: **GitHub Actions**.
+
 Desenvolvimento sem Docker: `uvicorn solar_api.app:app` (porta 8000) em `api/` e `npm run dev` em `dashboard/`.
 
 Sem Docker: `pip install -e "collector[dev]"`, exportar as variáveis do `.env`

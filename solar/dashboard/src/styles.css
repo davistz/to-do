@@ -121,6 +121,10 @@ h3 {
   background: var(--surface);
 }
 
+.notice-info {
+  border-left-color: var(--series-1);
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

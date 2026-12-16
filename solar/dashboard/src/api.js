@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
+import { demoGet } from "./demo.js";
 
 const REFRESH_MS = 60_000;
 
+/** Página estática de demonstração: sem API, dados fictícios gerados no navegador. */
+export const DEMO = Boolean(import.meta.env.VITE_DEMO);
+
 async function get(path, params) {
+  if (DEMO) return demoGet(path, params);
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value != null && value !== "") search.set(key, value);
