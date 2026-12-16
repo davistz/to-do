@@ -10,6 +10,8 @@ services:
       - "5433:5432"   # 5433 para não colidir com o Postgres do to-do
     volumes:
       - solar-pgdata:/var/lib/postgresql/data
+      # Cria as tabelas na primeira subida, mesmo sem o coletor configurado.
+      - ./collector/src/solar_collector/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -27,6 +29,24 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      PLANT_TZ: ${PLANT_TZ:-America/Sao_Paulo}
+
+  dashboard:
+    build: ./dashboard
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8081:80"   # http://localhost:8081
 
 volumes:
   solar-pgdata:

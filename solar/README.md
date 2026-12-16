@@ -21,8 +21,8 @@ solar/
 │   │   ├── schema.sql        tabelas e views (aplicado na inicialização)
 │   │   └── __main__.py       CLI: discover | once | run
 │   └── tests/
-├── api/                      Fase 2 — (a criar) API de leitura para o dashboard
-├── dashboard/                Fase 2 — (a criar) React
+├── api/                      Fase 2 — API de leitura (FastAPI): /api/overview, /day, /daily, /monthly
+├── dashboard/                Fase 2 — dashboard (React + Vite + Recharts), servido por nginx
 └── analysis/                 Fase 3 — (a criar) esperado x real, payback, alertas
 ```
 
@@ -55,8 +55,31 @@ inversor desligado — não duplica linhas.
    Mostra número de série, tipo e modelo de cada inversor, os valores já
    normalizados e a resposta crua. **Compare com o ShinePhone** (potência,
    tensão da string, energia do dia) antes de deixar rodando.
-3. `docker compose up -d` — coleta a cada `COLLECT_INTERVAL_SECONDS` (300 s).
-4. Logs: `docker compose logs -f collector`.
+3. `docker compose up -d --build` — coleta a cada `COLLECT_INTERVAL_SECONDS` (300 s).
+4. Dashboard em <http://localhost:8081> (no celular, na mesma rede: `http://IP-DO-PC:8081`).
+5. Logs: `docker compose logs -f collector`.
+
+### Ver o dashboard sem inversor (dados fictícios)
+
+```bash
+docker compose up -d --build db api dashboard
+docker compose exec api python -m solar_api.demo
+```
+
+Grava um inversor `DEMO0001` com ~13 meses de amostras. Para remover depois:
+
+```bash
+docker compose exec db psql -U solar -d solar -c "DELETE FROM reading WHERE device_sn='DEMO0001'; DELETE FROM device WHERE sn='DEMO0001'"
+```
+
+## Dashboard
+
+- Potência atual, energia de hoje, do mês e total; estado (gerando / sem geração / coletor parado).
+- Potência, tensão e corrente da string ao longo do dia, com navegação por data.
+- Geração por dia (7/30/90 dias) e por mês (12 meses).
+- Atualiza sozinho a cada minuto; tema claro/escuro segue o sistema; cada gráfico tem "Ver tabela".
+
+Desenvolvimento sem Docker: `uvicorn solar_api.app:app` (porta 8000) em `api/` e `npm run dev` em `dashboard/`.
 
 Sem Docker: `pip install -e "collector[dev]"`, exportar as variáveis do `.env`
 e rodar `solar-collector once` pelo cron.
@@ -77,7 +100,7 @@ ou o `discover` disser que o tipo do inversor não é suportado por token, usar
 ## Testes
 
 ```bash
-cd collector
+cd collector   # ou: cd api
 pip install -e ".[dev]"
 TEST_DATABASE_URL=postgresql://... pytest   # sem a variável, os testes de banco são pulados
 ```
