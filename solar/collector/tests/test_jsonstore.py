@@ -5,7 +5,12 @@ from zoneinfo import ZoneInfo
 from solar_collector import __main__ as cli
 from solar_collector.config import Config
 from solar_collector.growatt import Device
-from solar_collector.jsonstore import store_failure, store_reading
+from solar_collector.jsonstore import (
+    merge_daily_energy,
+    merge_day_power,
+    store_failure,
+    store_reading,
+)
 from solar_collector.normalize import normalize
 
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -94,3 +99,77 @@ def test_snapshot_command_records_only_error_type(tmp_path, monkeypatch):
     text = (tmp_path / "latest.json").read_text("utf-8")
     assert load(tmp_path / "latest.json")["collector"]["error"] == "RuntimeError"
     assert "segredo" not in text
+
+
+def test_merge_daily_energy_fills_gaps_and_never_lowers(tmp_path):
+    store_reading(tmp_path, DEVICE, reading("2026-11-17 12:00:00", 2000, 5.0), TZ, NOW)
+    changed = merge_daily_energy(
+        tmp_path, {"2026-11-15": 16.2, "2026-11-16": 0, "2026-11-17": 4.0, "2026-10-01": 0.0}
+    )
+    assert changed == 1
+    daily = load(tmp_path / "daily.json")
+    assert list(daily) == ["2026-11-15", "2026-11-17"]
+    assert daily["2026-11-15"] == {"energy_kwh": 16.2, "peak_pac_w": None}
+    assert daily["2026-11-17"]["energy_kwh"] == 5.0
+    assert merge_daily_energy(tmp_path, {"2026-11-15": 16.2}) == 0
+
+
+def test_merge_day_power_keeps_sampled_points_and_trims_night(tmp_path):
+    store_reading(tmp_path, DEVICE, reading("2026-11-17 12:00:00", 2000, 5.0), TZ, NOW)
+    power = {0: 0, 355: 0, 360: 120.0, 720: 1999.0, 725: 2600.0, 1080: 0, 1085: 40.0, 1090: 0, 1435: 0}
+
+    assert merge_day_power(tmp_path, "2026-11-17", power) == 4
+    points = load(tmp_path / "days/2026-11-17.json")["points"]
+    assert [p["minute"] for p in points] == [360, 720, 725, 1080, 1085]
+    assert points[1]["pac_w"] == 2000.0 and points[1]["vpv1_v"] == 300.0  # amostra completa preservada
+    assert points[2] == {"time": "12:05", "minute": 725, "pac_w": 2600.0, "ppv_w": None, "vpv1_v": None, "ipv1_a": None}
+    assert load(tmp_path / "daily.json")["2026-11-17"]["peak_pac_w"] == 2600.0
+    assert merge_day_power(tmp_path, "2026-11-17", power) == 0
+    assert merge_day_power(tmp_path, "2026-11-18", {0: 0, 5: 0}) == 0
+
+
+class HistorySource(FakeSource):
+    def __init__(self, sample, months):
+        super().__init__(sample)
+        self.months = months
+        self.asked = []
+
+    def month_energy(self, device, year, month):
+        self.asked.append((year, month))
+        return self.months.get((year, month), {})
+
+    def day_power(self, device, day):
+        return {600: 900.0, 605: 950.0}, 3000.0
+
+
+def test_snapshot_imports_history_once(tmp_path, monkeypatch):
+    today = datetime.now(TZ).date()
+    prev = (today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12)
+    months = {
+        (today.year, today.month): {today.replace(day=1).isoformat(): 3.3},
+        prev: {f"{prev[0]:04d}-{prev[1]:02d}-10": 17.0},
+    }
+    source = HistorySource({"time": f"{today} 12:00:00", "pac": 1500, "eacToday": 4.0}, months)
+    monkeypatch.setattr(cli, "build_source", lambda config: source)
+
+    assert cli.cmd_snapshot(CONFIG, tmp_path) == 0
+    daily = load(tmp_path / "daily.json")
+    assert daily[f"{prev[0]:04d}-{prev[1]:02d}-10"]["energy_kwh"] == 17.0
+    assert len(source.asked) == 3  # mês atual, anterior (com dados) e o seguinte (vazio, para)
+    latest = load(tmp_path / "latest.json")
+    assert latest["history_done"] is True and latest["capacity_w"] == 3000.0
+    assert [p["minute"] for p in load(tmp_path / f"days/{today}.json")["points"]] == [600, 605, 720]
+
+    source.asked.clear()
+    assert cli.cmd_snapshot(CONFIG, tmp_path) == 0
+    assert source.asked == [(today.year, today.month)]
+
+
+def test_snapshot_survives_history_failure(tmp_path, monkeypatch):
+    class Broken(FakeSource):
+        def month_energy(self, device, year, month):
+            raise RuntimeError("fora do ar")
+
+    monkeypatch.setattr(cli, "build_source", lambda config: Broken({"time": "2026-11-17 12:00:00", "pac": 1500}))
+    assert cli.cmd_snapshot(CONFIG, tmp_path) == 0
+    assert load(tmp_path / "latest.json")["collector"]["ok"] is True

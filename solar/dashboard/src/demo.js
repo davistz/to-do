@@ -124,6 +124,7 @@ function overview() {
       total_kwh: 1500 + months.reduce((sum, m) => sum + m.energy_kwh, 0),
     },
     peak_today_w: points.length ? Math.max(...points.map((p) => p.pac_w)) : null,
+    capacity_w: PEAK_W,
     collector: { last_run_at: `${today}T00:00:00`, ok: true, error: null },
   };
 }

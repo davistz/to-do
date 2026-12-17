@@ -8,9 +8,11 @@ As duas fontes expõem a mesma interface:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any, Protocol
 
 import growattServer
+from growattServer import Timespan
 from growattServer.exceptions import GrowattV1ApiError, GrowattV1ApiErrorCode
 
 from .config import Config
@@ -151,6 +153,37 @@ class PasswordSource:
                     )
                 )
         return devices
+
+    def month_energy(self, device: Device, year: int, month: int) -> dict[str, float]:
+        """Energia (kWh) de cada dia de um mês, por data ISO. Valor da usina inteira."""
+        payload = self._with_session(
+            self.api.plant_detail, device.plant_id, Timespan.month, datetime(year, month, 1)
+        )
+        energies = {}
+        for day, value in (payload.get("data") or {}).items():
+            try:
+                energies[date(year, month, int(day)).isoformat()] = float(value)
+            except (TypeError, ValueError):
+                continue
+        return energies
+
+    def day_power(self, device: Device, day: date) -> tuple[dict[int, float], float | None]:
+        """Curva de potência de um dia: {minuto do dia: W}, e a potência nominal do inversor."""
+        if device.device_type != TYPE_MIN:
+            raise UnsupportedDevice(f"{device.sn}: curva do dia só disponível para inversores MIN/TLX")
+        payload = self._with_session(self.api.tlx_data, device.sn, datetime(day.year, day.month, day.day))
+        points = {}
+        for stamp, value in (payload.get("invPacData") or {}).items():
+            try:
+                clock = datetime.strptime(stamp, "%Y-%m-%d %H:%M")
+                points[clock.hour * 60 + clock.minute] = round(float(value), 1)
+            except (TypeError, ValueError):
+                continue
+        try:
+            nominal = float(payload.get("nominalPower"))
+        except (TypeError, ValueError):
+            nominal = None
+        return points, nominal
 
     def latest(self, device: Device) -> dict[str, Any]:
         if device.device_type == TYPE_MIN:

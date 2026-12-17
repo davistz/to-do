@@ -4,7 +4,7 @@ Usado quando o coletor roda agendado no GitHub Actions e o dashboard é uma
 página estática: o diretório é uma branch de dados do repositório, e a página
 lê os arquivos direto dela.
 
-    latest.json            inversor, última amostra e estado do coletor
+    latest.json            inversor, última amostra, estado do coletor, potência nominal
     daily.json             {"AAAA-MM-DD": {"energy_kwh": ..., "peak_pac_w": ...}}
     days/AAAA-MM-DD.json   amostras do dia, no formato de GET /api/day
 """
@@ -103,3 +103,76 @@ def store_failure(directory: Path, tz: ZoneInfo, error: str, now: datetime | Non
     latest["tz"] = tz.key
     latest["collector"] = _collector_status(tz, False, error, now)
     _write(latest_path, latest)
+
+
+def merge_daily_energy(directory: Path, energies: dict[str, float]) -> int:
+    """Incorpora energia diária vinda do histórico da nuvem. Devolve quantos dias mudaram.
+
+    Zeros são ignorados (dias antes da instalação) e um valor nunca diminui:
+    o histórico e a última amostra do dia podem divergir por arredondamento.
+    """
+    daily_path = directory / "daily.json"
+    daily = _read(daily_path, {})
+    changed = 0
+    for day, value in energies.items():
+        if not value or value <= 0:
+            continue
+        entry = daily.setdefault(day, {"energy_kwh": None, "peak_pac_w": None})
+        if entry["energy_kwh"] is None or value > entry["energy_kwh"]:
+            entry["energy_kwh"] = value
+            changed += 1
+    if changed:
+        _write(daily_path, dict(sorted(daily.items())))
+    return changed
+
+
+def merge_day_power(directory: Path, day: str, power: dict[int, float]) -> int:
+    """Completa a curva do dia com os pontos de potência da nuvem (5 em 5 min).
+
+    Só entra o trecho entre o primeiro e o último ponto com geração; minutos
+    que já têm amostra completa ficam como estão. Devolve quantos pontos entraram.
+    """
+    lit = [minute for minute, watts in power.items() if watts > 0]
+    if not lit:
+        return 0
+    day_path = directory / "days" / f"{day}.json"
+    day_data = _read(day_path, {"date": day, "points": []})
+    known = {p["minute"] for p in day_data["points"]}
+    added = 0
+    for minute in sorted(power):
+        if minute in known or not min(lit) <= minute <= max(lit):
+            continue
+        day_data["points"].append(
+            {
+                "time": f"{minute // 60:02d}:{minute % 60:02d}",
+                "minute": minute,
+                **{f: None for f in POINT_FIELDS},
+                "pac_w": power[minute],
+            }
+        )
+        added += 1
+    if added:
+        day_data["points"].sort(key=lambda p: p["minute"])
+        _write(day_path, day_data)
+
+        daily_path = directory / "daily.json"
+        daily = _read(daily_path, {})
+        entry = daily.setdefault(day, {"energy_kwh": None, "peak_pac_w": None})
+        peak = max(power.values())
+        if entry["peak_pac_w"] is None or peak > entry["peak_pac_w"]:
+            entry["peak_pac_w"] = peak
+            _write(daily_path, dict(sorted(daily.items())))
+    return added
+
+
+def get_meta(directory: Path, key: str, default: Any = None) -> Any:
+    return _read(directory / "latest.json", {}).get(key, default)
+
+
+def set_meta(directory: Path, **values: Any) -> None:
+    """Grava campos avulsos em latest.json (ex.: potência nominal, histórico importado)."""
+    latest_path = directory / "latest.json"
+    latest = _read(latest_path, {})
+    if any(latest.get(k) != v for k, v in values.items()):
+        latest.update(values)
+        _write(latest_path, latest)

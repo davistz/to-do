@@ -75,10 +75,18 @@ docker compose exec db psql -U solar -d solar -c "DELETE FROM reading WHERE devi
 
 ## Dashboard
 
-- Potência atual, energia de hoje, do mês e total; estado (gerando / sem geração / coletor parado).
-- Potência, tensão e corrente da string ao longo do dia, com navegação por data.
-- Geração por dia (7/30/90 dias) e por mês (12 meses).
+Feito para quem não é técnico: frases, ícones e reais em vez de kW e kWh.
+
+- Frase e ícone do momento ("Gerando muita energia agora") e medidor da força das placas.
+- Economia de hoje em reais, comparada a um dia normal (média dos últimos 30 dias), do mês e desde a instalação.
+- Clima agora e força do sol do dia na cidade configurada (Open-Meteo).
+- "A energia de hoje dá para": horas de ar-condicionado, banhos, dias de geladeira.
+- Economia por dia (7/30/90 dias) e por mês; curva de geração do dia, com navegação por data.
+- "Detalhes técnicos" recolhido: potência, kWh, tensão e corrente da string.
 - Atualiza sozinho a cada minuto; tema claro/escuro segue o sistema; cada gráfico tem "Ver tabela".
+
+Tarifa (R$/kWh), cidade e aparelhos de comparação ficam em `dashboard/src/settings.js`.
+Os valores em reais são estimativas: energia gerada × tarifa.
 
 ### Dados reais no GitHub Pages, sem servidor
 
@@ -101,8 +109,10 @@ solar-collector snapshot --dir data  ->  latest.json, daily.json,  -> docs/ (das
 Enquanto a branch `solar-data` não existir, a página mostra a demonstração
 com aviso; quando a primeira coleta chegar, passa a mostrar os dados reais.
 
-Limites: o agendamento do Actions atrasa (10 a 30 min é comum), o histórico
-começa na primeira coleta, e **os dados de geração ficam públicos**
+No modo login, a primeira coleta importa a energia diária desde a instalação,
+e cada coleta completa a curva de potência do dia (pontos de 5 em 5 min).
+
+Limites: o agendamento do Actions atrasa (10 a 30 min é comum), e **os dados de geração ficam públicos**
 (repositório público); nome da usina não é gravado e o número de série vai
 mascarado. A branch de dados é reescrita em um único commit a cada coleta.
 

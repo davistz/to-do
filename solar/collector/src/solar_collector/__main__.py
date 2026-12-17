@@ -125,6 +125,41 @@ def cmd_collect(config: Config, loop: bool) -> int:
             collect(source, devices, conn, config)
 
 
+MAX_HISTORY_MONTHS = 36
+
+
+def update_history(source: Source, device: Device, directory: Path, config: Config) -> None:
+    """Completa os arquivos com o que a nuvem guarda além da última amostra.
+
+    A cada ciclo: energia dos dias do mês corrente e a curva de potência de
+    hoje. Uma única vez: energia diária dos meses anteriores, voltando até
+    achar um mês sem geração. Só fontes que oferecem esses dados (login).
+    """
+    month_energy = getattr(source, "month_energy", None)
+    day_power = getattr(source, "day_power", None)
+    today = datetime.now(config.plant_tz).date()
+
+    if month_energy:
+        jsonstore.merge_daily_energy(directory, month_energy(device, today.year, today.month))
+        if not jsonstore.get_meta(directory, "history_done"):
+            year, month, imported = today.year, today.month, 0
+            for _ in range(MAX_HISTORY_MONTHS):
+                year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+                changed = jsonstore.merge_daily_energy(directory, month_energy(device, year, month))
+                if not changed:
+                    break
+                imported += changed
+            jsonstore.set_meta(directory, history_done=True)
+            log.info("Histórico importado: %d dias anteriores", imported)
+
+    if day_power:
+        power, nominal = day_power(device, today)
+        added = jsonstore.merge_day_power(directory, today.isoformat(), power)
+        if nominal:
+            jsonstore.set_meta(directory, capacity_w=nominal)
+        log.info("Curva de hoje: %d pontos novos", added)
+
+
 def cmd_snapshot(config: Config, directory: Path) -> int:
     """Uma coleta gravada em JSON. Só o primeiro inversor (ou GROWATT_DEVICE_SN).
 
@@ -149,6 +184,12 @@ def cmd_snapshot(config: Config, directory: Path) -> int:
         log.info("%s %s pac=%s W", device.sn, reading.ts.isoformat(), reading.values["pac_w"])
     else:
         log.info("%s sem amostra nova (última: %s)", device.sn, reading.ts.isoformat())
+
+    try:
+        update_history(source, device, directory, config)
+    except Exception:
+        # O histórico é um complemento: a amostra já foi gravada.
+        log.exception("Falha ao atualizar histórico")
     return 0
 
 

@@ -84,6 +84,7 @@ async function overview() {
       total_kwh: meta.total_kwh ?? null,
     },
     peak_today_w: daily?.[today]?.peak_pac_w ?? null,
+    capacity_w: meta.capacity_w ?? null,
     collector,
   };
 }
