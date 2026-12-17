@@ -4,7 +4,7 @@
 # Configurar em Settings > Secrets and variables > Actions:
 #   Secrets:   GROWATT_TOKEN                       (API oficial por token), ou
 #              GROWATT_USERNAME + GROWATT_PASSWORD (login do ShinePhone)
-#   Variables: GROWATT_AUTH = token | password     (padrão: token)
+#   Variables: GROWATT_AUTH = token | password     (opcional; detectado pelos secrets)
 #              PLANT_TZ                            (padrão: America/Sao_Paulo)
 #
 # Agendamentos só rodam a partir da branch padrão do repositório.
@@ -69,7 +69,8 @@ jobs:
       - name: Coletar
         if: steps.creds.outputs.ready == 'true'
         env:
-          GROWATT_AUTH: ${{ vars.GROWATT_AUTH || 'token' }}
+          # Sem a variable, usa token se houver; senão, login.
+          GROWATT_AUTH: ${{ vars.GROWATT_AUTH || (secrets.GROWATT_TOKEN != '' && 'token' || 'password') }}
           GROWATT_TOKEN: ${{ secrets.GROWATT_TOKEN }}
           GROWATT_USERNAME: ${{ secrets.GROWATT_USERNAME }}
           GROWATT_PASSWORD: ${{ secrets.GROWATT_PASSWORD }}

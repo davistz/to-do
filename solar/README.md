@@ -92,7 +92,7 @@ solar-collector snapshot --dir data  ->  latest.json, daily.json,  -> docs/ (das
 
 1. Credenciais em Settings > Secrets and variables > Actions:
    - Secret `GROWATT_TOKEN` (API oficial), **ou** secrets `GROWATT_USERNAME` e
-     `GROWATT_PASSWORD` mais a variable `GROWATT_AUTH` = `password`.
+     `GROWATT_PASSWORD`. O modo é detectado pelos secrets presentes.
    - Opcional, variables: `PLANT_TZ`, `GROWATT_DEVICE_SN`.
 2. O workflow `.github/workflows/solar-collect.yml` precisa estar na branch
    padrão (`main`): agendamentos só rodam a partir dela.
