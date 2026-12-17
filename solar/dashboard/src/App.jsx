@@ -1,29 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApi } from "./api.js";
 import { DayChart, PeriodBars } from "./Charts.jsx";
 import { addDays, fmt, longDate, money, power, shortDate, shortMonth } from "./format.js";
+import HouseHero from "./hero/HouseHero.jsx";
 import { SETTINGS } from "./settings.js";
 import { useWeather } from "./weather.js";
 
 const RANGES = [7, 30, 90];
+const NO_POINTS = [];
 const toMoney = (kwh) => (kwh == null ? null : kwh * SETTINGS.tariff);
-
-/** Ícone e frase que resumem o momento, sem números técnicos. */
-function headline(state, share) {
-  if (state === "collector_down") {
-    return { icon: "⚠️", title: "Sem notícias do inversor", tone: "critical" };
-  }
-  if (state === "no_data") return { icon: "⏳", title: "Aguardando a primeira leitura", tone: "neutral" };
-  if (state === "idle") {
-    const hour = new Date().getHours();
-    return hour >= 5 && hour < 18
-      ? { icon: "☁️", title: "Sem geração neste momento", tone: "neutral" }
-      : { icon: "🌙", title: "Placas descansando", tone: "neutral" };
-  }
-  if (share >= 0.6) return { icon: "☀️", title: "Gerando muita energia agora", tone: "good" };
-  if (share >= 0.2) return { icon: "🌤️", title: "Gerando energia agora", tone: "good" };
-  return { icon: "⛅", title: "Gerando pouca energia agora", tone: "good" };
-}
 
 function Meter({ share, label }) {
   const percent = Math.round(Math.min(1, Math.max(0, share)) * 100);
@@ -37,6 +22,34 @@ function Meter({ share, label }) {
         <strong>{percent}%</strong>
       </div>
     </div>
+  );
+}
+
+/** Quanto do custo do sistema a economia já devolveu, e quando ele se paga no ritmo atual. */
+function Payback({ totalKwh, typicalKwh, today }) {
+  const cost = SETTINGS.systemCost;
+  if (!cost || totalKwh == null) return null;
+  const saved = toMoney(totalKwh);
+  const perDay = toMoney(typicalKwh);
+  const left = Math.max(0, cost - saved);
+  let forecast = null;
+  if (left === 0) forecast = "O sistema já se pagou. Daqui para frente é economia.";
+  else if (perDay > 0) {
+    const daysLeft = Math.ceil(left / perDay);
+    const years = Math.floor(daysLeft / 365);
+    const months = Math.round((daysLeft % 365) / 30.4);
+    const span = [
+      years ? `${years} ${years === 1 ? "ano" : "anos"}` : null,
+      months ? `${months} ${months === 1 ? "mês" : "meses"}` : null,
+    ].filter(Boolean).join(" e ") || "menos de 1 mês";
+    forecast = `No ritmo atual (${money(perDay)} por dia), se paga em ${shortMonth(addDays(today, daysLeft))} — faltam cerca de ${span}.`;
+  }
+  return (
+    <section className="card savings">
+      <p className="savings-label">O sistema custou {money(cost)}</p>
+      <Meter share={saved / cost} label={`Já voltou ${money(saved)}`} />
+      {forecast && <p className="subtitle payback-note">{forecast}</p>}
+    </section>
   );
 }
 
@@ -120,6 +133,10 @@ export default function App() {
   const recent = useApi("daily", { device, days: 31 });
   const monthly = useApi("monthly", { device, months: 12 });
   const weather = useWeather();
+  // Modo do herói 3D: com a cena ou o pôster no topo, o cartão de economia não repete o valor de hoje.
+  const [heroMode, setHeroMode] = useState("webgl");
+  // Curva de hoje para o herói: continua a mesma quando o usuário navega por outros dias no gráfico.
+  const todayPoints = useRef(null);
 
   if (overview.error && !overview.data) {
     return (
@@ -138,12 +155,9 @@ export default function App() {
     );
   }
 
-  const { state, latest, energy, peak_today_w, today, collector, capacity_w } = overview.data;
-  const pacNow = state === "generating" ? latest.pac_w : 0;
+  const { latest, energy, peak_today_w, today, collector } = overview.data;
+  const pacNow = overview.data.state === "generating" ? latest.pac_w : 0;
   const pastDays = (recent.data ?? []).filter((r) => r.date !== today && r.energy_kwh != null);
-  const capacity = capacity_w || Math.max(0, ...pastDays.map((r) => r.peak_pac_w ?? 0), peak_today_w ?? 0);
-  const share = capacity ? pacNow / capacity : 0;
-  const head = headline(state, share);
 
   // "Dia normal": média dos dias completos do último mês.
   const typical = pastDays.length ? pastDays.reduce((sum, r) => sum + r.energy_kwh, 0) / pastDays.length : null;
@@ -154,6 +168,10 @@ export default function App() {
   const shownDate = date || day.data?.date || today;
   const points = day.data?.points ?? [];
   const dayLabel = shownDate === today ? "hoje" : longDate(shownDate);
+  if (day.data && (day.data.date ?? today) === today) todayPoints.current = day.data.points ?? [];
+  // Dias do mês corrente: os últimos 31 dias já cobrem o mês inteiro até hoje.
+  const monthDaily = (recent.data ?? []).filter((r) => r.date.slice(0, 7) === today.slice(0, 7));
+  const heroShowsMoney = heroMode !== "off";
   const withMoney = (rows) => rows.map((r) => ({ ...r, value: toMoney(r.energy_kwh) }));
   // Meses anteriores à instalação não ocupam espaço no gráfico.
   const months = monthly.data ?? [];
@@ -181,29 +199,30 @@ export default function App() {
         </p>
       )}
 
-      <section className={`card hero hero-${head.tone}`}>
-        <span className="hero-icon" aria-hidden="true">
-          {head.icon}
-        </span>
-        <div className="hero-text">
-          <h2 className="status">{head.title}</h2>
-          {state === "collector_down" ? (
-            <p className="subtitle">
-              Última leitura {latest ? `às ${latest.ts.slice(11, 16)} de ${longDate(latest.ts)}` : "ainda não chegou"}.
-              Os números abaixo podem estar desatualizados.
-            </p>
-          ) : (
-            latest && <p className="subtitle">Atualizado às {latest.ts.slice(11, 16)}</p>
-          )}
-        </div>
-        {capacity > 0 && state !== "collector_down" && <Meter share={share} label="Força das placas agora" />}
-      </section>
+      <HouseHero
+        overview={overview.data}
+        dayPoints={todayPoints.current ?? NO_POINTS}
+        recentDaily={recent.data ?? NO_POINTS}
+        monthDaily={monthDaily}
+        weather={weather}
+        onModeChange={setHeroMode}
+      />
 
       <section className="card savings">
-        <p className="savings-label">Hoje as placas já economizaram</p>
-        <p className="savings-value">{money(toMoney(todayKwh ?? 0))}</p>
+        {heroShowsMoney ? (
+          // O valor de hoje já está em destaque na cena logo acima: aqui fica a comparação.
+          <p className="savings-label">Economia estimada das placas</p>
+        ) : (
+          <>
+            <p className="savings-label">Hoje as placas já economizaram</p>
+            <p className="savings-value">{money(toMoney(todayKwh ?? 0))}</p>
+          </>
+        )}
         {typical != null && (
-          <Meter share={(todayKwh ?? 0) / typical} label={`De um dia normal (${money(toMoney(typical))})`} />
+          <Meter
+            share={(todayKwh ?? 0) / typical}
+            label={heroShowsMoney ? `Hoje, de um dia normal (${money(toMoney(typical))})` : `De um dia normal (${money(toMoney(typical))})`}
+          />
         )}
         <div className="savings-row">
           <div>
@@ -216,6 +235,8 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      <Payback totalKwh={energy.total_kwh} typicalKwh={typical} today={today} />
 
       <Weather weather={weather} />
       <Equivalents kwh={todayKwh} />

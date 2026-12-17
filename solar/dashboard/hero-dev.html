@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Casa Viva — bancada da cena 3D</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0a1020; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; touch-action: pan-y; }
+      #hud {
+        position: fixed; left: 8px; bottom: 8px; padding: 6px 8px; border-radius: 8px;
+        font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: #e8eef7;
+        background: rgba(10, 16, 32, 0.62); white-space: pre; pointer-events: none; display: none;
+      }
+      #err {
+        position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px;
+        font: 14px/1.5 system-ui, sans-serif; color: #ffd9d2; background: #20090b; white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" role="img" aria-label="Bancada da cena 3D"></canvas>
+    <div id="hud"></div>
+    <div id="err"></div>
+    <!--
+      Bancada da cena (só em desenvolvimento: "npx vite", abrir /hero-dev.html). Não entra no build de produção.
+        ?s=<cenário>      nome em FIXTURE_NAMES (padrão sunny-noon)
+        ?tier=low|mid|high   ?theme=light|dark   ?dpr=1   ?seed=123
+        ?cam=az,el,dist   az relativo à fachada (0 = de frente, negativo = esquerda de quem olha da rua); dist 0 = automático
+        ?target=door|panels|coins|inverter|month   alvo da câmera (com ?cam)
+        ?freeze=1&t=12.5  sem laço; uTime fixo     ?motion=full|reduced|frozen
+        ?proxy=1          casa substituta de caixas (não depende de house.js)
+        ?orbit=20         órbita do usuário, em graus
+        ?sun=az,el  ?cover=0..1  ?rain=0..1  ?fog=0..1  ?storm=1  ?moon=0..1  ?share=0..1  ?status=...   sobrescrevem o cenário
+        ?orient=90        rumo da fachada (graus)   ?stats=1   mostra contadores
+    -->
+    <script type="module">
+      const q = new URLSearchParams(location.search);
+      const canvas = document.getElementById("c");
+      const hud = document.getElementById("hud");
+      const fail = (err) => {
+        const box = document.getElementById("err");
+        box.style.display = "flex";
+        box.textContent = "A cena não abriu:\n" + (err && err.stack ? err.stack : String(err));
+        window.__hero = { mode: "error", error: String(err), ready: Promise.reject(err), stats: () => null };
+        window.__hero.ready.catch(() => {});
+        document.body.dataset.ready = "error";
+      };
+      const num = (key) => {
+        const raw = q.get(key);
+        if (raw === null || raw.trim() === "") return null;
+        const v = Number(raw);
+        return Number.isFinite(v) ? v : null;
+      };
+      const list = (key) => {
+        const raw = q.get(key);
+        if (!raw) return null;
+        const parts = raw.split(",").map((p) => Number(p));
+        return parts.every((v) => Number.isFinite(v)) ? parts : null;
+      };
+
+      // função assíncrona em vez de await no topo: assim a bancada também passa num build com alvo antigo
+      async function start() {
+        const [{ createHeroScene }, { fixtureState, FIXTURE_NAMES }] = await Promise.all([
+          import("/src/hero/scene/index.js"),
+          import("/src/hero/fixtures.js"),
+        ]);
+
+        const name = FIXTURE_NAMES.includes(q.get("s")) ? q.get("s") : "sunny-noon";
+        const replay = num("min");
+        const state = fixtureState(name, replay != null ? { replayMinute: replay } : undefined);
+        // sobrescritas para testar luz e céu sem criar cenários novos
+        const sun = list("sun");
+        if (sun && sun.length >= 2) state.sun = { az: sun[0], el: sun[1] };
+        for (const key of ["cover", "rain", "fog"]) if (num(key) != null) state.sky[key] = num(key);
+        if (q.get("storm") === "1") state.sky.storm = true;
+        if (num("moon") != null) state.moon = { phase: num("moon") };
+        if (num("share") != null) state.share = num("share");
+        if (q.get("status")) state.status = q.get("status");
+
+        const freeze = q.get("freeze") === "1";
+        const motion = freeze ? "frozen" : ["full", "reduced", "frozen"].includes(q.get("motion")) ? q.get("motion") : "full";
+        const tier = ["low", "mid", "high"].includes(q.get("tier")) ? q.get("tier") : "mid";
+        const house = num("orient") != null ? { orientationDeg: num("orient") } : undefined;
+
+        const hero = createHeroScene(canvas, {
+          house,
+          tier,
+          theme: q.get("theme") === "dark" ? "dark" : "light",
+          motion,
+          seed: num("seed") ?? undefined,
+          dpr: num("dpr") ?? window.devicePixelRatio,
+          time: num("t") ?? 0,
+          proxy: q.get("proxy") === "1",
+          onGovernor: (info) => console.info("[hero] governador:", JSON.stringify(info)),
+        });
+        hero.resize(window.innerWidth, window.innerHeight, num("dpr") ?? window.devicePixelRatio);
+        hero.setState(state, { immediate: true });
+        const cam = list("cam");
+        if (cam && cam.length >= 2) {
+          // alvo: nome de âncora (door, panels...) ou "x,y,z" no referencial do lote
+          const tgtList = list("target");
+          const target = tgtList && tgtList.length === 3 ? tgtList : q.get("target") || undefined;
+          hero.setCamera({ az: cam[0], el: cam[1], dist: cam[2] > 0 ? cam[2] : undefined, fov: num("fov") ?? undefined, target });
+        }
+        if (num("orbit") != null) hero.orbitBy(num("orbit"));
+
+        window.addEventListener("resize", () => hero.resize(window.innerWidth, window.innerHeight, num("dpr") ?? window.devicePixelRatio));
+        document.addEventListener("visibilitychange", () => hero.setActive(document.visibilityState === "visible"));
+
+        // arrasto horizontal orbita; vertical deixa a página rolar (touch-action: pan-y)
+        let dragX = null;
+        canvas.addEventListener("pointerdown", (e) => {
+          dragX = e.clientX;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener("pointermove", (e) => {
+          if (dragX === null) return;
+          hero.orbitBy(((dragX - e.clientX) / window.innerWidth) * 120);
+          dragX = e.clientX;
+        });
+        const endDrag = () => (dragX = null);
+        canvas.addEventListener("pointerup", endDrag);
+        canvas.addEventListener("pointercancel", endDrag);
+
+        window.__hero = { mode: "webgl", ready: hero.ready, stats: () => hero.stats(), scene: hero, state, fixture: name };
+        await hero.ready;
+        hero.setActive(document.visibilityState === "visible");
+        if (freeze) {
+          // congelado: garante que órbita/câmera pedidas já estejam aplicadas no quadro capturado
+          for (let i = 0; i < 40; i++) hero.renderOnce();
+        }
+        if (q.get("stats") === "1") {
+          hud.style.display = "block";
+          const paint = () => {
+            const s = hero.stats();
+            hud.textContent =
+              `${name} · tier ${s.tier} · dpr ${s.dpr.toFixed(2)} · bloom ${s.bloom ? "on" : "off"}${s.proxy ? " · proxy" : ""}\n` +
+              `calls ${s.calls} · tris ${s.triangles} · quadros ${s.frames}\n` +
+              `módulos: ${s.modules.join(", ")}${s.failed.length ? "\nFALHARAM: " + s.failed.join(", ") : ""}`;
+          };
+          paint();
+          setInterval(paint, 500);
+        }
+        requestAnimationFrame(() => {
+          document.body.dataset.ready = "1";
+        });
+      }
+      start().catch((err) => {
+        console.error(err);
+        fail(err);
+      });
+    </script>
+  </body>
+</html>
