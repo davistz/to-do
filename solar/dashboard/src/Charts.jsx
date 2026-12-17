@@ -131,7 +131,7 @@ export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, c
             dot={false}
             activeDot={{ r: 5, fill: color, stroke: "var(--surface)", strokeWidth: 2 }}
             isAnimationActive={false}
-            connectNulls={false}
+            connectNulls
           />
         </Chart>
       </ResponsiveContainer>
@@ -139,20 +139,23 @@ export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, c
   );
 }
 
-/** Energia por período (dia ou mês) em colunas. */
-export function EnergyBars({ title, subtitle, rows, labelKey, formatLabel, formatTitle, controls }) {
+/**
+ * Um valor por período (dia ou mês) em colunas: energia em kWh ou economia em reais.
+ * `format` formata o valor no tooltip e na tabela; `detail` acrescenta uma linha ao tooltip.
+ */
+export function PeriodBars({ title, subtitle, rows, labelKey, valueKey, valueLabel, format, detail, formatLabel, formatTitle, controls }) {
   const interval = Math.max(0, Math.ceil(rows.length / 8) - 1);
   return (
     <Card
       title={title}
       subtitle={subtitle}
-      empty={rows.every((r) => r.energy_kwh == null)}
+      empty={rows.every((r) => r[valueKey] == null)}
       table={
         <DataTable
           rows={[...rows].reverse()}
           columns={[
             { label: "Período", value: (r) => formatTitle(r[labelKey]) },
-            { label: "Energia (kWh)", value: (r) => fmt(r.energy_kwh, 1) },
+            { label: valueLabel, value: (r) => format(r[valueKey]) },
           ]}
         />
       }
@@ -173,17 +176,23 @@ export function EnergyBars({ title, subtitle, rows, labelKey, formatLabel, forma
           <Tooltip
             cursor={{ fill: "var(--hover)" }}
             isAnimationActive={false}
-            content={
-              <ChartTooltip
-                title={(r) => formatTitle(r[labelKey])}
-                unit="kWh"
-                digits={1}
-                color="var(--series-1)"
-              />
-            }
+            content={({ active, payload }) => {
+              const row = active && payload?.[0]?.payload;
+              if (!row || row[valueKey] == null) return null;
+              return (
+                <div className="tooltip">
+                  <div className="tooltip-title">{formatTitle(row[labelKey])}</div>
+                  <div className="tooltip-value">
+                    <span className="swatch" style={{ background: "var(--series-1)" }} />
+                    {format(row[valueKey])}
+                  </div>
+                  {detail && <div className="tooltip-title">{detail(row)}</div>}
+                </div>
+              );
+            }}
           />
           <Bar
-            dataKey="energy_kwh"
+            dataKey={valueKey}
             fill="var(--series-1)"
             maxBarSize={24}
             radius={[4, 4, 0, 0]}

@@ -4,6 +4,8 @@
  * ativada no build com VITE_DEMO=1.
  */
 import { addDays } from "./format.js";
+import { localParts, nowMs } from "./hero/clock.js";
+import { SETTINGS } from "./settings.js";
 
 const PEAK_W = 3000;
 const START_MIN = 360; // 06:00
@@ -19,13 +21,10 @@ function rng(seed) {
   };
 }
 
+/** Dia e minuto de "agora" no fuso da usina (respeita ?hero_time, como o herói 3D). */
 function now() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return {
-    today: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    minute: d.getHours() * 60 + d.getMinutes(),
-  };
+  const parts = localParts(nowMs(), SETTINGS.place.timezone);
+  return { today: parts.date, minute: Math.floor(parts.minute) };
 }
 
 const cache = new Map();
@@ -124,6 +123,7 @@ function overview() {
       total_kwh: 1500 + months.reduce((sum, m) => sum + m.energy_kwh, 0),
     },
     peak_today_w: points.length ? Math.max(...points.map((p) => p.pac_w)) : null,
+    capacity_w: PEAK_W,
     collector: { last_run_at: `${today}T00:00:00`, ok: true, error: null },
   };
 }

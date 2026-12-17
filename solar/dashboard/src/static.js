@@ -4,6 +4,7 @@
  * VITE_DATA_URL apontando para a pasta desses arquivos.
  */
 import { addDays } from "./format.js";
+import { nowMs } from "./hero/clock.js";
 
 const BASE = (import.meta.env.VITE_DATA_URL || "").replace(/\/?$/, "/");
 const FRESH_SAMPLE_MS = 30 * 60_000;
@@ -27,7 +28,7 @@ async function latestFile() {
 }
 
 function todayIn(tz) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(nowMs());
 }
 
 function dailyRows(daily, today, days) {
@@ -63,7 +64,8 @@ function monthlyRows(daily, today, months) {
 async function overview() {
   const [meta, daily] = await Promise.all([latestFile(), file("daily.json")]);
   const today = todayIn(meta.tz);
-  const now = Date.now();
+  // "Agora" passa pelo relógio do herói: ?hero_time vale também para os dados.
+  const now = nowMs();
   const { latest = null, collector = null } = meta;
 
   const collectorOk =
@@ -84,6 +86,7 @@ async function overview() {
       total_kwh: meta.total_kwh ?? null,
     },
     peak_today_w: daily?.[today]?.peak_pac_w ?? null,
+    capacity_w: meta.capacity_w ?? null,
     collector,
   };
 }

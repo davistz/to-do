@@ -34,3 +34,8 @@ export function addDays(iso, days) {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/** 12.5 -> "R$ 12,50" */
+export const money = (value) => (value == null ? "—" : brl.format(value));

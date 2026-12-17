@@ -1,0 +1,572 @@
+/* Herói "Casa Viva": palco da cena 3D, pôster, chips e faixa do dia. */
+
+.hh {
+  --hh-chip-bg: rgba(255, 255, 255, 0.86);
+  --hh-chip-border: rgba(11, 11, 11, 0.08);
+  --hh-chip-shadow: 0 6px 18px rgba(8, 18, 40, 0.16);
+  --hh-gen: var(--sun);
+  --hh-low: #5f7590;
+  --hh-live: #e0453c;
+  margin-bottom: 12px;
+}
+
+@supports (background: color-mix(in srgb, white 50%, transparent)) {
+  .hh {
+    --hh-chip-bg: color-mix(in srgb, var(--surface) 86%, transparent);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .hh {
+    --hh-chip-border: rgba(255, 255, 255, 0.1);
+    --hh-chip-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    --hh-low: #9db0c8;
+  }
+}
+
+/* --- palco ------------------------------------------------------------------------------------ */
+
+.hh-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 78vh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--hh-sky-top) 0%, var(--hh-sky-mid) 52%, var(--hh-sky-bottom) 100%);
+  /* vertical rola a página; horizontal gira a casa */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+  transition: background 0.8s ease;
+}
+
+@media (min-width: 640px) {
+  .hh-stage {
+    aspect-ratio: 16 / 9;
+    max-height: 560px;
+  }
+}
+
+.hh-poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* no celular a casa fica no meio do quadro, como a ilha da cena 3D */
+  padding: 0 4% 30%;
+}
+
+.hh-silhouette {
+  width: min(96%, 520px);
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(10, 20, 40, 0.18));
+}
+
+.hh-led.is-on {
+  filter: drop-shadow(0 0 2px #ffc879) drop-shadow(0 0 6px rgba(255, 190, 110, 0.8));
+}
+
+.hh-canvas-host {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+.hh-canvas-host.is-visible {
+  opacity: 1;
+}
+
+.hh-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+/* --- chips ------------------------------------------------------------------------------------- */
+
+.hh-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hh-overlay button {
+  pointer-events: auto;
+}
+
+.hh-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hh-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hh-col-left {
+  align-items: flex-start;
+  flex: 1 1 0;
+}
+
+.hh-col-right {
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.hh-chip {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--hh-chip-border);
+  border-radius: 12px;
+  background: var(--hh-chip-bg);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: var(--hh-chip-shadow);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.hh-chip p {
+  margin: 0;
+}
+
+.hh-sub {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.hh-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 9px;
+}
+
+.hh-headline-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.hh-headline-title {
+  font-size: 14px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.hh-headline.tone-critical {
+  border-left: 4px solid var(--critical);
+}
+
+.hh-headline.tone-critical .hh-headline-title {
+  color: var(--critical);
+}
+
+.hh-replay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+
+.hh-replay-text {
+  white-space: nowrap;
+}
+
+/* dia da semana por extenso só onde cabe */
+.hh-wd-long {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .hh-wd-long {
+    display: inline;
+  }
+
+  .hh-wd-short {
+    display: none;
+  }
+}
+
+.hh .hh-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hh-live);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.hh .hh-live-pill:hover:not(:disabled) {
+  background: #c7362e;
+}
+
+.hh-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.hh-demo {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.hh-weather {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.hh-weather-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.hh-weather strong {
+  font-size: 14px;
+}
+
+.hh-city {
+  font-size: 11px;
+  white-space: normal;
+}
+
+@media (max-width: 639px) {
+  /* celular: a cidade quebra em duas linhas para sobrar espaço para a manchete */
+  .hh-city {
+    max-width: 6.2em;
+  }
+}
+
+/* dinheiro: ancorado na bandeja de moedas quando a cena informa onde ela está */
+.hh-money {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  padding: 8px 12px 8px;
+  border-radius: 14px;
+}
+
+.hh-money.is-anchored {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  will-change: transform;
+}
+
+.hh-money.is-anchored.has-notch::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: calc(var(--hh-notch, 24px) - 6px);
+  width: 12px;
+  height: 12px;
+  border-left: 1px solid var(--hh-chip-border);
+  border-top: 1px solid var(--hh-chip-border);
+  border-radius: 3px 0 0 0;
+  background: var(--hh-chip-bg);
+  transform: rotate(45deg);
+}
+
+.hh-money-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+}
+
+.hh-money-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.hh-money-when {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hh-tag {
+  align-self: center;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.hh-money.is-stale .hh-money-value {
+  color: var(--text-secondary);
+}
+
+.hh-verdict {
+  margin-top: 3px !important;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hh-verdict.tone-good {
+  color: var(--good);
+}
+
+.hh-verdict.tone-neutral {
+  color: var(--text-secondary);
+}
+
+.hh-verdict.tone-low {
+  color: var(--hh-low);
+}
+
+.hh-month {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 6px 10px;
+}
+
+.hh-month strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hh-stats {
+  position: absolute;
+  left: 10px;
+  bottom: 86px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (min-width: 640px) {
+  .hh-poster {
+    padding-bottom: 12%;
+  }
+
+  .hh-silhouette {
+    width: min(60%, 560px);
+  }
+
+  .hh-top {
+    top: 14px;
+    left: 14px;
+    right: 14px;
+  }
+
+  .hh-col-left {
+    flex: 0 1 auto;
+    max-width: 50%;
+  }
+
+  .hh-headline-title {
+    font-size: 16px;
+  }
+
+  .hh-headline-icon {
+    font-size: 26px;
+  }
+
+  .hh-money-value {
+    font-size: 34px;
+  }
+
+  .hh-money {
+    left: 14px;
+    bottom: 14px;
+  }
+
+  .hh-month {
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+/* --- faixa do dia -------------------------------------------------------------------------------- */
+
+.hh-ribbon {
+  margin-top: 8px;
+  /* folga para o Sol não sair da faixa nas pontas */
+  padding: 0 12px;
+}
+
+.hh-ribbon-track {
+  position: relative;
+  height: 58px;
+  border-radius: 10px;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+}
+
+.hh-ribbon-track:active {
+  cursor: grabbing;
+}
+
+.hh-ribbon-track:focus-visible {
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--series-1);
+}
+
+.hh-ribbon-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hh-ribbon-tick {
+  stroke: var(--grid);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.hh-ribbon-base {
+  stroke: var(--axis);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.hh-ribbon-area {
+  stroke: var(--hh-gen);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.hh-ribbon-typical-area {
+  fill: var(--text-secondary);
+  opacity: 0.07;
+}
+
+.hh-ribbon-typical {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+
+.hh-ribbon-future {
+  fill: var(--page);
+  opacity: 0.55;
+}
+
+.hh-ribbon-now {
+  position: absolute;
+  top: 6%;
+  bottom: 3%;
+  width: 0;
+  border-left: 1px dashed var(--axis);
+  pointer-events: none;
+}
+
+.hh-ribbon-cursor {
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--hh-gen);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.hh-ribbon-thumb {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fff3c4 0%, #ffc531 45%, #f29a00 100%);
+  box-shadow: 0 0 0 4px rgba(242, 166, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.hh-ribbon-thumb.is-night {
+  background: radial-gradient(circle at 38% 36%, #ffffff 0%, #dfe6f2 55%, #a9b6cc 100%);
+  box-shadow: 0 0 0 4px rgba(160, 180, 220, 0.25), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.hh-ribbon-track:focus-visible .hh-ribbon-thumb {
+  box-shadow: 0 0 0 4px rgba(51, 140, 237, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.hh-ribbon-labels {
+  position: relative;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hh-ribbon-labels span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* --- sem WebGL2 e ?hero=off ------------------------------------------------------------------------ */
+
+.hh-fallback .card.hero {
+  margin-top: 4px;
+}
+
+.hh-off .card.hero {
+  margin-bottom: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hh-stage,
+  .hh-canvas-host {
+    transition: none;
+  }
+}

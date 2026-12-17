@@ -7,12 +7,14 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "build:pages": "VITE_DATA_URL=https://raw.githubusercontent.com/davistz/to-do/solar-data/ vite build --outDir ../../docs --emptyOutDir"
+    "build:pages": "VITE_DATA_URL=https://raw.githubusercontent.com/davistz/to-do/solar-data/ vite build --outDir ../../docs --emptyOutDir",
+    "test": "node --test src/hero/*.test.js"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.15.0"
+    "recharts": "^2.15.0",
+    "three": "^0.171.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
