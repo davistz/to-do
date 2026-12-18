@@ -1170,7 +1170,11 @@ export function buildHouse(ctx) {
   }
   // a rua acompanha a base da maquete: não entra na caixa da casa que o index mede
   const paverMesh = lotGroup.getObjectByName("house-paver");
-  if (paverMesh) paverMesh.userData.noBounds = true;
+  // a rua inteira é desenhada pelo chão do quarteirão (terrain.js); o trecho da casa ficaria com emenda
+  if (paverMesh) {
+    paverMesh.userData.noBounds = true;
+    paverMesh.visible = false;
+  }
   root.updateMatrixWorld(true);
 
   // =========================== âncoras (mundo) ===========================
