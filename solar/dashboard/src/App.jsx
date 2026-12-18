@@ -3,55 +3,13 @@ import { useApi } from "./api.js";
 import { DayChart, PeriodBars } from "./Charts.jsx";
 import { addDays, fmt, longDate, money, power, shortDate, shortMonth } from "./format.js";
 import HouseHero from "./hero/HouseHero.jsx";
+import { Facts, Kpis, PaybackCard, dayFacts, periodFacts } from "./Insights.jsx";
 import { SETTINGS } from "./settings.js";
 import { useWeather } from "./weather.js";
 
 const RANGES = [7, 30, 90];
 const NO_POINTS = [];
 const toMoney = (kwh) => (kwh == null ? null : kwh * SETTINGS.tariff);
-
-function Meter({ share, label }) {
-  const percent = Math.round(Math.min(1, Math.max(0, share)) * 100);
-  return (
-    <div className="meter" role="img" aria-label={`${label}: ${percent}%`}>
-      <div className="meter-track">
-        <div className="meter-fill" style={{ width: `${percent}%` }} />
-      </div>
-      <div className="meter-label">
-        <span>{label}</span>
-        <strong>{percent}%</strong>
-      </div>
-    </div>
-  );
-}
-
-/** Quanto do custo do sistema a economia já devolveu, e quando ele se paga no ritmo atual. */
-function Payback({ totalKwh, typicalKwh, today }) {
-  const cost = SETTINGS.systemCost;
-  if (!cost || totalKwh == null) return null;
-  const saved = toMoney(totalKwh);
-  const perDay = toMoney(typicalKwh);
-  const left = Math.max(0, cost - saved);
-  let forecast = null;
-  if (left === 0) forecast = "O sistema já se pagou. Daqui para frente é economia.";
-  else if (perDay > 0) {
-    const daysLeft = Math.ceil(left / perDay);
-    const years = Math.floor(daysLeft / 365);
-    const months = Math.round((daysLeft % 365) / 30.4);
-    const span = [
-      years ? `${years} ${years === 1 ? "ano" : "anos"}` : null,
-      months ? `${months} ${months === 1 ? "mês" : "meses"}` : null,
-    ].filter(Boolean).join(" e ") || "menos de 1 mês";
-    forecast = `No ritmo atual (${money(perDay)} por dia), se paga em ${shortMonth(addDays(today, daysLeft))} — faltam cerca de ${span}.`;
-  }
-  return (
-    <section className="card savings">
-      <p className="savings-label">O sistema custou {money(cost)}</p>
-      <Meter share={saved / cost} label={`Já voltou ${money(saved)}`} />
-      {forecast && <p className="subtitle payback-note">{forecast}</p>}
-    </section>
-  );
-}
 
 function Equivalents({ kwh }) {
   if (!kwh) return null;
@@ -131,6 +89,7 @@ export default function App() {
   const day = useApi("day", { device, date });
   const daily = useApi("daily", { device, days });
   const recent = useApi("daily", { device, days: 31 });
+  const history = useApi("daily", { device, days: 90 });
   const monthly = useApi("monthly", { device, months: 12 });
   const weather = useWeather();
   // Modo do herói 3D: com a cena ou o pôster no topo, o cartão de economia não repete o valor de hoje.
@@ -171,12 +130,33 @@ export default function App() {
   if (day.data && (day.data.date ?? today) === today) todayPoints.current = day.data.points ?? [];
   // Dias do mês corrente: os últimos 31 dias já cobrem o mês inteiro até hoje.
   const monthDaily = (recent.data ?? []).filter((r) => r.date.slice(0, 7) === today.slice(0, 7));
-  const heroShowsMoney = heroMode !== "off";
   const withMoney = (rows) => rows.map((r) => ({ ...r, value: toMoney(r.energy_kwh) }));
   // Meses anteriores à instalação não ocupam espaço no gráfico.
   const months = monthly.data ?? [];
   const firstMonth = months.findIndex((r) => r.energy_kwh != null);
   const shownMonths = firstMonth < 0 ? months : months.slice(firstMonth);
+
+  const mean = (rows) => {
+    const known = rows.filter((r) => r.value != null);
+    return known.length > 1 ? known.reduce((sum, r) => sum + r.value, 0) / known.length : null;
+  };
+  const dailyRows = withMoney(daily.data ?? []);
+  const monthRows = withMoney(shownMonths);
+  const shownDayKwh = (history.data ?? []).find((r) => r.date === shownDate)?.energy_kwh ?? null;
+  // Projeções usam o histórico mais longo disponível (até 90 dias completos), menos sensível a uma semana boa.
+  const longDays = (history.data ?? []).filter((r) => r.date !== today && r.energy_kwh != null);
+  const longRun = longDays.length ? longDays.reduce((sum, r) => sum + r.energy_kwh, 0) / longDays.length : typical;
+  const firstMonthRow = shownMonths.find((r) => r.energy_kwh != null);
+  const firstDay = longDays.length && longDays.length < 88 ? longDays[0].date : firstMonthRow ? `${firstMonthRow.month}-01` : null;
+  // Meses já fechados viram pontos da linha "já economizado" (o mês atual termina no ponto de hoje).
+  const paybackHistory = shownMonths
+    .filter((r) => r.energy_kwh != null && r.month < today.slice(0, 7))
+    .map((r) => ({ date: addDays(`${r.month}-28`, 4).slice(0, 8) + "01", value: toMoney(r.energy_kwh) }));
+  const daysInMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
+  const monthForecast =
+    typical != null && energy.month_kwh != null
+      ? toMoney(energy.month_kwh + typical * Math.max(0, daysInMonth - Number(today.slice(8, 10))))
+      : null;
 
   return (
     <main className="page">
@@ -208,76 +188,31 @@ export default function App() {
         onModeChange={setHeroMode}
       />
 
-      <section className="card savings">
-        {heroShowsMoney ? (
-          // O valor de hoje já está em destaque na cena logo acima: aqui fica a comparação.
-          <p className="savings-label">Economia estimada das placas</p>
-        ) : (
-          <>
-            <p className="savings-label">Hoje as placas já economizaram</p>
-            <p className="savings-value">{money(toMoney(todayKwh ?? 0))}</p>
-          </>
-        )}
-        {typical != null && (
-          <Meter
-            share={(todayKwh ?? 0) / typical}
-            label={heroShowsMoney ? `Hoje, de um dia normal (${money(toMoney(typical))})` : `De um dia normal (${money(toMoney(typical))})`}
-          />
-        )}
-        <div className="savings-row">
-          <div>
-            <span>Neste mês</span>
-            <strong>{money(toMoney(energy.month_kwh))}</strong>
-          </div>
-          <div>
-            <span>Desde a instalação</span>
-            <strong>{money(toMoney(energy.total_kwh))}</strong>
-          </div>
-        </div>
-      </section>
-
-      <Payback totalKwh={energy.total_kwh} typicalKwh={typical} today={today} />
-
-      <Weather weather={weather} />
-      <Equivalents kwh={todayKwh} />
-
-      <h2>Economia</h2>
-      <PeriodBars
-        title="Por dia"
-        subtitle={`Em reais, últimos ${days} dias`}
-        rows={withMoney(daily.data ?? [])}
-        labelKey="date"
-        valueKey="value"
-        valueLabel="Economia"
-        format={money}
-        detail={(r) => `${fmt(r.energy_kwh, 1)} kWh gerados`}
-        formatLabel={shortDate}
-        formatTitle={longDate}
-        controls={
-          <div className="segmented" role="group" aria-label="Período">
-            {RANGES.map((n) => (
-              <button key={n} className={n === days ? "active" : ""} onClick={() => setDays(n)}>
-                {n} dias
-              </button>
-            ))}
-          </div>
-        }
+      <Kpis
+        showToday
+        today={toMoney(todayKwh ?? 0)}
+        month={toMoney(energy.month_kwh)}
+        total={toMoney(energy.total_kwh)}
+        totalKwh={energy.total_kwh}
+        typical={typical != null ? toMoney(typical) : null}
+        monthForecast={monthForecast}
       />
-      <PeriodBars
-        title="Por mês"
-        subtitle="Em reais"
-        rows={withMoney(shownMonths)}
-        labelKey="month"
-        valueKey="value"
-        valueLabel="Economia"
-        format={money}
-        detail={(r) => `${fmt(r.energy_kwh, 1)} kWh gerados`}
-        formatLabel={shortMonth}
-        formatTitle={shortMonth}
+
+      <PaybackCard
+        cost={SETTINGS.systemCost}
+        saved={toMoney(energy.total_kwh)}
+        perDay={toMoney(longRun)}
+        today={today}
+        startDate={firstDay}
+        history={paybackHistory}
+        basisDays={longDays.length}
       />
 
       <div className="filters">
-        <h2>Como foi o dia</h2>
+        <div>
+          <h2>Como foi o dia</h2>
+          <p className="subtitle">A curva sobe com o Sol e cai com nuvem ou fim de tarde</p>
+        </div>
         <div className="date-nav">
           <button onClick={() => setDate(addDays(shownDate, -1))} aria-label="Dia anterior">
             ‹
@@ -290,12 +225,54 @@ export default function App() {
       </div>
       <DayChart
         title="Força das placas"
-        subtitle={`Quanto mais alto, mais energia. Em watts, ${dayLabel}`}
+        subtitle={`Em watts, ${dayLabel}. Quanto mais alta a curva, mais energia.`}
         points={points}
         dataKey="pac_w"
         unit="W"
-        color="var(--series-1)"
+        color="var(--sun)"
         area
+        summary={<Facts items={dayFacts(points, shownDate === today ? todayKwh : shownDayKwh, SETTINGS.tariff)} />}
+      />
+      <Equivalents kwh={todayKwh} />
+      <Weather weather={weather} />
+
+      <h2>Economia por período</h2>
+      <p className="subtitle section-note">Cada coluna é quanto as placas economizaram. A verde é a melhor; a linha tracejada é a média.</p>
+      <PeriodBars
+        title="Dia a dia"
+        subtitle={`Em reais, últimos ${days} dias`}
+        rows={dailyRows}
+        labelKey="date"
+        valueKey="value"
+        valueLabel="Economia"
+        format={money}
+        detail={(r) => `${fmt(r.energy_kwh, 1)} kWh gerados`}
+        formatLabel={shortDate}
+        formatTitle={longDate}
+        average={mean(dailyRows)}
+        summary={<Facts items={periodFacts(dailyRows, "date", shortDate, "dia")} />}
+        controls={
+          <div className="segmented" role="group" aria-label="Período">
+            {RANGES.map((n) => (
+              <button key={n} className={n === days ? "active" : ""} onClick={() => setDays(n)}>
+                {n} dias
+              </button>
+            ))}
+          </div>
+        }
+      />
+      <PeriodBars
+        title="Mês a mês"
+        subtitle="Em reais. O primeiro mês (instalação) e o atual são parciais."
+        rows={monthRows}
+        labelKey="month"
+        valueKey="value"
+        valueLabel="Economia"
+        format={money}
+        detail={(r) => `${fmt(r.energy_kwh, 1)} kWh gerados`}
+        formatLabel={shortMonth}
+        formatTitle={shortMonth}
+        summary={<Facts items={periodFacts(monthRows.slice(1, -1), "month", shortMonth, "mês")} />}
       />
 
       <details className="technical">

@@ -1170,7 +1170,11 @@ export function buildHouse(ctx) {
   }
   // a rua acompanha a base da maquete: não entra na caixa da casa que o index mede
   const paverMesh = lotGroup.getObjectByName("house-paver");
-  if (paverMesh) paverMesh.userData.noBounds = true;
+  // a rua inteira é desenhada pelo chão do quarteirão (terrain.js); o trecho da casa ficaria com emenda
+  if (paverMesh) {
+    paverMesh.userData.noBounds = true;
+    paverMesh.visible = false;
+  }
   root.updateMatrixWorld(true);
 
   // =========================== âncoras (mundo) ===========================
@@ -1236,6 +1240,14 @@ export function buildHouse(ctx) {
   anchors.sidewalk = { from: P(xLot0 + 0.7, STREET_Y, zFront + 0.6), to: P(xL1 - 0.7, STREET_Y, zFront + 0.6) };
   anchors.inverter = P(cx0 + 0.005, FL + 1.45, zLowFront - 1.35);
   anchors.inverterNormal = Dir(1, 0, 0);
+  // Vaga da garagem, para os veículos: centro no piso, eixos do lote e medidas livres.
+  anchors.carport = {
+    centre: P((cx0 + cx1) / 2, FL, zLowFront - H.carport.depth / 2),
+    right: Dir(1, 0, 0),
+    street: Dir(0, 0, 1),
+    width: cx1 - cx0,
+    depth: H.carport.depth,
+  };
   anchors.door = P((xDoor0 + xCor) / 2, (FL + yC) / 2, zCarBack + 0.05);
   anchors.doorSize = [xCor - 0.03 - xDoor0, yC - FL];
   anchors.windows = [{ centre: P((wx0 + wx1) / 2, (wy0 + wy1) / 2, zGlass), size: [wx1 - wx0, wy1 - wy0], normal: Dir(0, 0, 1) }];

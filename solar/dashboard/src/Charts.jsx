@@ -4,8 +4,10 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -13,8 +15,8 @@ import {
 } from "recharts";
 import { clock, fmt } from "./format.js";
 
-const AXIS = { fontSize: 12, fill: "var(--text-secondary)" };
-const HEIGHT = 220;
+const AXIS = { fontSize: 11.5, fill: "var(--text-secondary)" };
+const HEIGHT = 210;
 
 function ChartTooltip({ active, payload, title, unit, digits, color }) {
   const value = active && payload?.[0]?.value;
@@ -30,12 +32,13 @@ function ChartTooltip({ active, payload, title, unit, digits, color }) {
   );
 }
 
-function Card({ title, subtitle, empty, table, children }) {
+function Card({ title, subtitle, empty, table, summary, children }) {
   return (
     <section className="card">
       <h3>{title}</h3>
       <p className="subtitle">{subtitle}</p>
       {empty ? <p className="empty">Sem dados neste período.</p> : children}
+      {!empty && summary}
       {!empty && table && (
         <details className="table-view">
           <summary>Ver tabela</summary>
@@ -70,7 +73,7 @@ function DataTable({ rows, columns }) {
 }
 
 /** Uma grandeza ao longo do dia. Um gráfico por grandeza: escalas diferentes não dividem eixo. */
-export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, color, area = false }) {
+export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, color, area = false, summary }) {
   const Chart = area ? AreaChart : LineChart;
   const Series = area ? Area : Line;
   const first = points[0]?.minute ?? 360;
@@ -83,6 +86,7 @@ export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, c
       title={title}
       subtitle={subtitle}
       empty={points.length === 0}
+      summary={summary}
       table={
         <DataTable
           rows={points}
@@ -94,7 +98,7 @@ export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, c
       }
     >
       <ResponsiveContainer width="100%" height={HEIGHT}>
-        <Chart data={points} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+        <Chart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--grid)" />
           <XAxis
             dataKey="minute"
@@ -107,7 +111,7 @@ export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, c
             axisLine={{ stroke: "var(--axis)" }}
           />
           <YAxis
-            width={48}
+            width={40}
             tick={AXIS}
             tickLine={false}
             axisLine={false}
@@ -143,13 +147,15 @@ export function DayChart({ title, subtitle, points, dataKey, unit, digits = 0, c
  * Um valor por período (dia ou mês) em colunas: energia em kWh ou economia em reais.
  * `format` formata o valor no tooltip e na tabela; `detail` acrescenta uma linha ao tooltip.
  */
-export function PeriodBars({ title, subtitle, rows, labelKey, valueKey, valueLabel, format, detail, formatLabel, formatTitle, controls }) {
+export function PeriodBars({ title, subtitle, rows, labelKey, valueKey, valueLabel, format, detail, formatLabel, formatTitle, controls, summary, average }) {
+  const best = rows.reduce((top, r) => (r[valueKey] != null && (top == null || r[valueKey] > top) ? r[valueKey] : top), null);
   const interval = Math.max(0, Math.ceil(rows.length / 8) - 1);
   return (
     <Card
       title={title}
       subtitle={subtitle}
       empty={rows.every((r) => r[valueKey] == null)}
+      summary={summary}
       table={
         <DataTable
           rows={[...rows].reverse()}
@@ -162,7 +168,7 @@ export function PeriodBars({ title, subtitle, rows, labelKey, valueKey, valueLab
     >
       {controls}
       <ResponsiveContainer width="100%" height={HEIGHT}>
-        <BarChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} barCategoryGap={2}>
+        <BarChart data={rows} margin={{ top: 14, right: 8, bottom: 0, left: 0 }} barCategoryGap={2}>
           <CartesianGrid vertical={false} stroke="var(--grid)" />
           <XAxis
             dataKey={labelKey}
@@ -172,7 +178,7 @@ export function PeriodBars({ title, subtitle, rows, labelKey, valueKey, valueLab
             tickLine={false}
             axisLine={{ stroke: "var(--axis)" }}
           />
-          <YAxis width={48} tick={AXIS} tickLine={false} axisLine={false} tickFormatter={(v) => fmt(v)} />
+          <YAxis width={34} tick={AXIS} tickLine={false} axisLine={false} tickFormatter={(v) => fmt(v)} />
           <Tooltip
             cursor={{ fill: "var(--hover)" }}
             isAnimationActive={false}
@@ -197,7 +203,18 @@ export function PeriodBars({ title, subtitle, rows, labelKey, valueKey, valueLab
             maxBarSize={24}
             radius={[4, 4, 0, 0]}
             isAnimationActive={false}
-          />
+          >
+            {rows.map((r, i) => (
+              <Cell key={i} fill={best != null && r[valueKey] === best ? "var(--good)" : "var(--series-1)"} />
+            ))}
+          </Bar>
+          {average != null && (
+            <ReferenceLine
+              y={average}
+              stroke="var(--text-secondary)"
+              strokeDasharray="4 4"
+            />
+          )}
         </BarChart>
       </ResponsiveContainer>
     </Card>

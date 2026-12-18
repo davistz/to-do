@@ -331,7 +331,7 @@ export function createLighting({ scene, renderer, tierCfg }) {
       sky.b *= 1 + 0.16 * warm;
       sky.multiplyScalar(1 - 0.32 * warm);
       // noite estilizada: um azul que deixa ler os volumes sem apagar os LEDs
-      const nightFill = env.night * (0.07 + 0.06 * env.moonLight);
+      const nightFill = env.night * (0.14 + 0.08 * env.moonLight);
       sky.r += 0.42 * nightFill;
       sky.g += 0.56 * nightFill;
       sky.b += 1.0 * nightFill;
