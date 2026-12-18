@@ -1,4 +1,4 @@
-import{G as Ro,g as Io,h as Bo,V as I,I as _o,r as Uo,s as vo,a as Mo,C as V,j as po,o as zo,M as go,B as Go,F as Po,D as Wo,O as Eo,Z as yo,u as No,A as Oo,n as To,e as K,t as D,f as wo}from"./index-CkkFy85w.js";import"./index-DJCvE7U3.js";const Q=Math.PI/180,qo=Math.PI*2,g=e=>typeof e=="number"&&Number.isFinite(e),Ho=`
+import{G as Ro,g as Io,h as Bo,V as I,I as _o,r as Uo,s as vo,a as Mo,C as V,j as po,o as zo,M as go,B as Go,F as Po,D as Wo,O as Eo,Z as yo,u as No,A as Oo,n as To,e as K,t as D,f as wo}from"./index-DYrIgIO4.js";import"./index-Pn6QFA1B.js";const Q=Math.PI/180,qo=Math.PI*2,g=e=>typeof e=="number"&&Number.isFinite(e),Ho=`
 uniform vec4 uCloudShade; // xy = deslocamento do campo (m), z = intensidade 0..1, w = reserva
 float heroCloudShade(vec2 xz) {
   if (uCloudShade.z < 0.002) return 1.0;

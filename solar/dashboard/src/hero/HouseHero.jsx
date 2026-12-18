@@ -367,60 +367,15 @@ export default function HouseHero({ overview, dayPoints, recentDaily, monthDaily
     sceneRef.current?.setActive(inView && visible);
   }, []);
 
-  /** Ancora o chip do dinheiro perto da bandeja de moedas (sem cobrir a fachada). */
+  /** Mantém o chip do dinheiro no canto do quadro. */
   const placeChips = useCallback(() => {
     const scene = sceneRef.current;
     const stage = stageRef.current;
     const chip = moneyRef.current;
     if (!stage || !chip) return;
-    if (!scene || !sceneReady || contextLost) {
-      chip.style.removeProperty("transform");
-      chip.classList.remove("is-anchored");
-      return;
-    }
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    const p = scene.project("coins");
-    // A calçada (frente do lote) fica abaixo da bandeja: o chip desce até ela para não tapar o jardim.
-    const street = scene.project("month");
-    const floor = street && street.visible && Number.isFinite(street.y) ? Math.max(p.y, street.y) : p.y;
-    if (!p || !p.visible || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
-      chip.style.removeProperty("transform");
-      chip.classList.remove("is-anchored");
-      return;
-    }
-    const cw = chip.offsetWidth;
-    const ch = chip.offsetHeight;
-    const margin = 10;
-    let maxRight = w - margin;
-    let top = floor + 22;
-    let below = true;
-    if (top + ch > h - margin) {
-      top = h - margin - ch;
-      // Sem espaço embaixo da bandeja: o chip encosta no rodapé da cena, fora da fachada.
-      below = top > p.y + 6;
-    }
-    // Não invade o chip do mês: fica à esquerda dele se couber; senão, sobe para cima dele.
-    const month = monthRef.current;
-    if (month && month.offsetParent) {
-      const mTop = month.offsetTop;
-      if (top + ch > mTop - 4 && top < mTop + month.offsetHeight + 4) {
-        const room = month.offsetLeft - 8;
-        if (cw <= room - margin) maxRight = Math.min(maxRight, room);
-        else {
-          top = mTop - ch - 6;
-          below = top > p.y + 6;
-        }
-      }
-    }
-    const left0 = clamp(p.x - cw * 0.32, margin, Math.max(margin, maxRight - cw));
-    let left = left0;
-    left = Math.round(left);
-    top = Math.round(Math.max(margin, top));
-    chip.style.transform = `translate(${left}px, ${top}px)`;
-    chip.style.setProperty("--hh-notch", `${Math.round(clamp(p.x - left, 14, cw - 14))}px`);
-    chip.classList.add("is-anchored");
-    chip.classList.toggle("has-notch", below);
+    // O valor do dia fica fixo no canto inferior esquerdo do quadro (CSS), sem seguir a cena.
+    chip.style.removeProperty("transform");
+    chip.classList.remove("is-anchored", "has-notch");
   }, [sceneReady, contextLost]);
 
   /** Reposiciona os chips a cada quadro por `ms` (órbita com inércia, tween de câmera, abertura). */
