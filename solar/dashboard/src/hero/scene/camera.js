@@ -42,7 +42,7 @@ export function createCameraRig(opts) {
   let padY = 0.07;
   // folgas extras em cima e embaixo (fração do quadro), separadas para paisagem e retrato: os chips em HTML ficam
   // no topo (manchete, clima) e no rodapé (dinheiro, mês), então a maquete deve morar na faixa livre do meio
-  const bias = { top: 0.1, bottom: 0.14, rock: 0.7, portraitTop: 0.24, portraitBottom: 0.3, portraitRock: 0.45 };
+  const bias = { top: 0.2, bottom: 0.36, rock: 0.7, portraitTop: 0.2, portraitBottom: 0.34, portraitRock: 0.45 };
   let boxMinY = 0;
 
   let width = 1;
@@ -133,8 +133,9 @@ export function createCameraRig(opts) {
     const dX = (r - l) / (2 * tx);
     fitDist = Math.max(dX, dY) * base.distScale;
     const d = fitDist / base.distScale;
-    // centro vertical: encosta na restrição que manda; com folga sobrando, divide proporcionalmente
-    const oY = dY >= dX ? t - dY * tT : (t - d * tT + (b + d * tB)) / 2;
+    // centro vertical: encosta na restrição que manda
+    // com folga sobrando, a cena sobe: encosta quase no limite de cima e deixa o rodapé livre para os chips
+    const oY = dY >= dX ? t - dY * tT : lerp(t - d * tT, b + d * tB, 0.12);
     _fitTarget.copy(boxCentre).addScaledVector(_u, (r + l) / 2).addScaledVector(_v, oY);
   }
 
