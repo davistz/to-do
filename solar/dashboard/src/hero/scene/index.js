@@ -36,7 +36,6 @@ const CONTENT = [
   { name: "clouds", fn: "buildClouds", load: () => import("./clouds.js") },
   { name: "rain", fn: "buildRain", load: () => import("./rain.js") },
   { name: "glow", fn: "buildGlow", load: () => import("./glow.js") },
-  { name: "flow", fn: "buildFlow", load: () => import("./flow.js") },
   { name: "inverter", fn: "buildInverter", load: () => import("./inverter.js") },
   { name: "coins", fn: "buildCoins", load: () => import("./coins.js") },
   { name: "monthwalk", fn: "buildMonthWalk", load: () => import("./monthwalk.js") },
