@@ -42,7 +42,7 @@ export function createCameraRig(opts) {
   let padY = 0.07;
   // folgas extras em cima e embaixo (fração do quadro), separadas para paisagem e retrato: os chips em HTML ficam
   // no topo (manchete, clima) e no rodapé (dinheiro, mês), então a maquete deve morar na faixa livre do meio
-  const bias = { top: 0.1, bottom: 0.04, rock: 0.7, portraitTop: 0.2, portraitBottom: 0.13, portraitRock: 0.45 };
+  const bias = { top: 0.1, bottom: 0.14, rock: 0.7, portraitTop: 0.24, portraitBottom: 0.3, portraitRock: 0.45 };
   let boxMinY = 0;
 
   let width = 1;

@@ -39,12 +39,13 @@ export function buildTerrain(ctx) {
   // bloquete com meio-fio passando na frente dos três lotes. A borda se desfaz em transparência, para o céu
   // (que mostra a hora e o tempo) continuar aparecendo atrás do quarteirão.
   const STREET_W = 7.2;
-  const SIDE = lotW * 1.5 + 1.2; // meio vão em X: o lote e um terreno de cada lado
+  const NEIGHBOUR = lotW * 0.62; // largura visível de cada terreno vizinho
+  const SIDE = lotW / 2 + NEIGHBOUR; // meio vão em X: o lote e um terreno de cada lado
   const zFront = lotD / 2;
-  const halfX = SIDE + 2.5;
-  const zMinG = -lotD / 2 - 3.5;
-  const zMaxG = zFront + STREET_W + 5.5;
-  const FADE = 7;
+  const halfX = SIDE + 1.0;
+  const zMinG = -lotD / 2 - 2.0;
+  const zMaxG = zFront + STREET_W + 2.5;
+  const FADE = 4.5;
   const size = 90;
   const pos = [-size, topY, -size, size, topY, -size, size, topY, size, -size, topY, size];
   const topGeo = new THREE.BufferGeometry();
@@ -61,6 +62,7 @@ export function buildTerrain(ctx) {
     uLotRect: { value: new THREE.Vector4(-lotW / 2, -lotD / 2, lotW / 2, lotD / 2) },
     uBlock: { value: new THREE.Vector4(0, (zMinG + zMaxG) / 2, halfX, (zMaxG - zMinG) / 2) },
     uStreetW: { value: STREET_W },
+    uSideX: { value: SIDE },
     uFade: { value: FADE },
     uBase: { value: new THREE.Color(palette.base || 0xd9cdb6) },
     uBaseDark: { value: new THREE.Color(palette.baseDark || 0xbfb096) },
@@ -80,6 +82,7 @@ export function buildTerrain(ctx) {
 uniform vec4 uLotRect;
 uniform vec4 uBlock;
 uniform float uStreetW;
+uniform float uSideX;
 uniform float uFade;
 uniform vec3 uBase;
 uniform vec3 uBaseDark;
@@ -109,8 +112,8 @@ float inLot = step(uLotRect.x, p.x) * step(p.x, uLotRect.z) * step(uLotRect.y, p
 vec3 col = mix(grass, sand, inLot);
 // divisas dos terrenos: uma fiada baixa de blocos no chão, só até o fundo dos lotes
 float ax = abs(p.x);
-float div = max(1.0 - smoothstep(0.05, 0.09, abs(ax - lotW * 1.5)), 0.0);
-div = max(div, (1.0 - smoothstep(0.05, 0.09, abs(p.y - uLotRect.y))) * step(ax, lotW * 1.5));
+float div = max(1.0 - smoothstep(0.05, 0.09, abs(ax - uSideX)), 0.0);
+div = max(div, (1.0 - smoothstep(0.05, 0.09, abs(p.y - uLotRect.y))) * step(ax, uSideX));
 div *= step(uLotRect.y - 0.09, p.y) * step(p.y, zF) * (1.0 - inLot);
 col = mix(col, uCurb * (0.66 + 0.12 * n2), div * 0.7);
 // rua de bloquete intertravado (some com a distância para não cintilar)
@@ -160,7 +163,7 @@ diffuseColor.a *= 1.0 - smoothstep(0.0, uFade, sd + edgeN);
   return {
     object: group,
     /** Pegada no referencial do lote (o index usa para enquadrar a câmera e ajustar a sombra). */
-    footprint: { minX: minX - 2.5, maxX: maxX + 2.5, minZ, maxZ: maxZ + 1.5, topY, bottomY: topY - 0.4, cornerInset: 0 },
+    footprint: { minX: minX + 0.6, maxX: maxX - 0.8, minZ: minZ + 1.2, maxZ: maxZ - 1.6, topY, bottomY: topY - 0.2, cornerInset: 0 },
     update() {},
     dispose() {
       disposeObject(group);

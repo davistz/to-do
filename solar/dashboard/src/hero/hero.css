@@ -29,8 +29,8 @@
 .hh-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 5;
-  max-height: 78vh;
+  aspect-ratio: 1 / 1;
+  max-height: 70vh;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -278,7 +278,8 @@
   position: absolute;
   left: 10px;
   bottom: 10px;
-  max-width: calc(100% - 20px);
+  /* sobra espaço para o chip do mês, no canto direito */
+  max-width: calc(100% - 124px);
   padding: 8px 12px 8px;
   border-radius: 14px;
 }
