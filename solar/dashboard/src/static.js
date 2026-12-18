@@ -8,8 +8,17 @@ import { nowMs } from "./hero/clock.js";
 
 const BASE = (import.meta.env.VITE_DATA_URL || "").replace(/\/?$/, "/");
 const FRESH_SAMPLE_MS = 30 * 60_000;
-// O agendamento do GitHub Actions atrasa; só acusa coletor parado depois de 1 h.
-const COLLECTOR_TIMEOUT_MS = 60 * 60_000;
+// A coleta roda a cada 5 min de dia e 20 min à noite; só acusa coletor parado depois de 45 min.
+const COLLECTOR_TIMEOUT_MS = 45 * 60_000;
+
+/** Hora local (0–24, com fração) no fuso da usina. */
+function hourIn(tz, ms) {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(new Date(ms))
+    .split(":")
+    .map(Number);
+  return h + m / 60;
+}
 
 /** Lançado quando a branch de dados ainda não tem nenhuma coleta. */
 export class NoDataYet extends Error {}
@@ -70,9 +79,12 @@ async function overview() {
 
   const collectorOk =
     collector?.ok && now - new Date(collector.last_run_at).getTime() <= COLLECTOR_TIMEOUT_MS;
+  const hour = hourIn(meta.tz, now);
+  const isDaytime = hour >= 5.5 && hour < 18;
   let state = "idle";
   if (!latest) state = "no_data";
-  else if (!collectorOk) state = "collector_down";
+  // De noite o inversor dorme e não há o que perder: coleta atrasada só vira alerta com Sol.
+  else if (!collectorOk && isDaytime) state = "collector_down";
   else if (now - new Date(latest.ts).getTime() <= FRESH_SAMPLE_MS && latest.pac_w > 0) state = "generating";
 
   return {

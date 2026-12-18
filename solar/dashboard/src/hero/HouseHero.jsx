@@ -393,14 +393,6 @@ export default function HouseHero({ overview, dayPoints, recentDaily, monthDaily
     const ch = chip.offsetHeight;
     const margin = 10;
     let maxRight = w - margin;
-    // Não invade o chip do mês, quando os dois estão na mesma faixa de altura.
-    const month = monthRef.current;
-    if (month && month.offsetParent) {
-      const top = floor + 22;
-      const mTop = month.offsetTop;
-      if (top + ch > mTop - 4 && top < mTop + month.offsetHeight + 4) maxRight = Math.min(maxRight, month.offsetLeft - 8);
-    }
-    let left = clamp(p.x - cw * 0.32, margin, Math.max(margin, maxRight - cw));
     let top = floor + 22;
     let below = true;
     if (top + ch > h - margin) {
@@ -408,6 +400,21 @@ export default function HouseHero({ overview, dayPoints, recentDaily, monthDaily
       // Sem espaço embaixo da bandeja: o chip encosta no rodapé da cena, fora da fachada.
       below = top > p.y + 6;
     }
+    // Não invade o chip do mês: fica à esquerda dele se couber; senão, sobe para cima dele.
+    const month = monthRef.current;
+    if (month && month.offsetParent) {
+      const mTop = month.offsetTop;
+      if (top + ch > mTop - 4 && top < mTop + month.offsetHeight + 4) {
+        const room = month.offsetLeft - 8;
+        if (cw <= room - margin) maxRight = Math.min(maxRight, room);
+        else {
+          top = mTop - ch - 6;
+          below = top > p.y + 6;
+        }
+      }
+    }
+    const left0 = clamp(p.x - cw * 0.32, margin, Math.max(margin, maxRight - cw));
+    let left = left0;
     left = Math.round(left);
     top = Math.round(Math.max(margin, top));
     chip.style.transform = `translate(${left}px, ${top}px)`;

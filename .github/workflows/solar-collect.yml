@@ -8,15 +8,20 @@
 #              PLANT_TZ                            (padrão: America/Sao_Paulo)
 #
 # Agendamentos só rodam a partir da branch padrão do repositório.
+#
+# O agendamento do GitHub atrasa horas, então cada execução fica ligada por
+# ~5h30 coletando em laço (5 min de dia, 20 min à noite). A próxima execução
+# agendada espera na fila (concurrency) e assume quando esta termina.
 name: Solar collect
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: solar-collect
@@ -25,7 +30,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     steps:
       # Sem credenciais configuradas, o job termina aqui em verde: nada de
       # falhas a cada 10 min, e a página continua na demonstração.
@@ -66,7 +71,7 @@ jobs:
       - run: pip install --quiet ./solar/collector
         if: steps.creds.outputs.ready == 'true'
 
-      - name: Coletar
+      - name: Coletar em laço
         if: steps.creds.outputs.ready == 'true'
         env:
           # Sem a variable, usa token se houver; senão, login.
@@ -76,21 +81,35 @@ jobs:
           GROWATT_PASSWORD: ${{ secrets.GROWATT_PASSWORD }}
           GROWATT_DEVICE_SN: ${{ vars.GROWATT_DEVICE_SN }}
           PLANT_TZ: ${{ vars.PLANT_TZ || 'America/Sao_Paulo' }}
-        run: solar-collector snapshot --dir data
-
-      - name: Gravar na branch de dados
-        if: always() && steps.creds.outputs.ready == 'true'
-        working-directory: data
         run: |
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Sem dados novos."
-            exit 0
-          fi
-          # A branch guarda só o estado atual, em um único commit reescrito a
-          # cada coleta, para não acumular centenas de commits por dia.
-          amend=""
-          if git rev-parse --quiet --verify HEAD >/dev/null; then amend="--amend"; fi
-          git -c user.name="solar-collector" -c user.email="actions@users.noreply.github.com" \
-            commit --quiet $amend -m "Dados do inversor (atualizado em $(date -u +%Y-%m-%dT%H:%MZ))"
-          git push --quiet --force origin solar-data
+          publish() {
+            git -C data add -A
+            if git -C data diff --cached --quiet; then return 0; fi
+            # A branch guarda só o estado atual, em um único commit reescrito a
+            # cada coleta, para não acumular centenas de commits por dia.
+            amend=""
+            if git -C data rev-parse --quiet --verify HEAD >/dev/null; then amend="--amend"; fi
+            git -C data -c user.name="solar-collector" -c user.email="actions@users.noreply.github.com" \
+              commit --quiet $amend -m "Dados do inversor (atualizado em $(date -u +%Y-%m-%dT%H:%MZ))"
+            git -C data push --quiet --force origin solar-data
+          }
+          end=$((SECONDS + 19800))
+          failures=0
+          while :; do
+            if solar-collector snapshot --dir data; then failures=0; else failures=$((failures + 1)); fi
+            publish || echo "::warning::Falha ao gravar na branch de dados."
+            # Erro persistente (credencial, API fora): encerra em vermelho em vez de insistir por horas.
+            if [ "$failures" -ge 6 ]; then echo "::error::Seis coletas seguidas falharam."; exit 1; fi
+            hour=$(TZ="$PLANT_TZ" date +%-H)
+            if [ "$hour" -ge 5 ] && [ "$hour" -lt 19 ]; then pause=300; else pause=1200; fi
+            if [ $((SECONDS + pause)) -ge "$end" ]; then break; fi
+            sleep "$pause"
+          done
+
+      # Passa o bastão sem depender do agendamento: a nova execução espera na
+      # fila e começa assim que esta termina.
+      - name: Agendar a próxima execução
+        if: success() && steps.creds.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run solar-collect.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || true
