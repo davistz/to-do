@@ -1,25 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1e6fd9"/>
-      <stop offset="1" stop-color="#7cc4ff"/>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#232c47"/>
+      <stop offset="0.55" stop-color="#0e1322"/>
+      <stop offset="1" stop-color="#05070c"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffb84a" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#ff9a2e" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ff9a2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1b8"/>
+      <stop offset="0.45" stop-color="#ffc94d"/>
+      <stop offset="1" stop-color="#ff8a1f"/>
     </linearGradient>
-    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2b4fa8"/>
-      <stop offset="1" stop-color="#16295e"/>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f7df0"/>
+      <stop offset="0.5" stop-color="#2447b3"/>
+      <stop offset="1" stop-color="#0d1c55"/>
     </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="panelClip"><path d="M150 292h212l62 128H88z"/></clipPath>
   </defs>
-  <rect width="512" height="512" fill="url(#sky)"/>
-  <g stroke="#ffd23f" stroke-width="20" stroke-linecap="round">
-    <path d="M372 42v34M372 204v34M274 140h34M436 140h34M303 71l24 24M417 185l24 24M441 71l-24 24M327 185l-24 24"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="226" r="190" fill="url(#halo)"/>
+  <circle cx="256" cy="226" r="84" fill="url(#sun)"/>
+  <!-- painel em perspectiva, com o Sol nascendo atrás dele -->
+  <path d="M150 292h212l62 128H88z" fill="url(#glass)"/>
+  <g clip-path="url(#panelClip)">
+    <g stroke="#a9c4ff" stroke-opacity="0.55" stroke-width="3">
+      <path d="M203 292 171 420M256 292v128M309 292l32 128"/>
+      <path d="M131 331h250M111 373h290"/>
+    </g>
+    <path d="M120 292l70 0 -70 128z" fill="url(#sheen)" transform="translate(110 0) skewX(-18)"/>
   </g>
-  <circle cx="372" cy="140" r="58" fill="#ffd23f"/>
-  <rect y="408" width="512" height="104" fill="#3f9a4a"/>
-  <path d="M96 408V258l160-104 160 104v150z" fill="#ffffff"/>
-  <path d="M66 270 256 146l190 124" fill="none" stroke="#e7edf5" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-  <g transform="translate(168 262) skewY(-33)">
-    <rect width="150" height="92" rx="6" fill="url(#panel)" stroke="#ffffff" stroke-width="8"/>
-    <path d="M50 0v92M100 0v92M0 46h150" stroke="#9fc0ff" stroke-width="5"/>
-  </g>
-  <rect x="330" y="318" width="52" height="90" rx="4" fill="#8a5a3c"/>
+  <path d="M150 292h212l62 128H88z" fill="none" stroke="#dfe9ff" stroke-opacity="0.9" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M150 292h212" stroke="#fff3cf" stroke-width="5" stroke-linecap="round"/>
 </svg>
