@@ -8,3 +8,10 @@ createRoot(document.getElementById("root")).render(
     <App />
   </StrictMode>
 );
+
+// Guarda o código da página no aparelho (ver public/sw.js): a segunda visita abre sem baixar tudo de novo.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
